@@ -15,8 +15,18 @@
 #foot button[hidden]{display:none}#toast{top:22%}
 @media(max-height:560px){#trees span{padding:1px 7px;font-size:11px}}
 #trees:has(.basicTree){position:absolute;top:27%;width:100%;text-align:center}#trees button.basicTree{position:static;display:inline-block;transform:none}
+#sound{display:flex;pointer-events:auto;border-radius:24px;background:#10193eab;border:1px solid #ffffff42;overflow:hidden}
+#sound button{box-shadow:none;background:none;padding:7px 10px;border-radius:0;font-size:13px}
+#sound #tunes{border-left:1px solid #ffffff3b;padding:6px 11px;color:#fff1cb}
+#sound #music.playing{color:#ffdfa0}
+#songs{display:grid}#songs button{text-align:left;padding-left:22px}#songs .chosen:before{content:'♫　'}
+#jukebox #exitTunes{position:absolute;right:12px;top:7px;background:none;box-shadow:none;color:#493851;font-size:23px;padding:4px 12px}
+#jukebox #volume{padding:0;accent-color:#604990;margin:14px 0 18px}
+#jukebox #now{font-size:14px;color:#785a64}
+@media(max-width:370px){nav{padding:0 2%}nav button{padding:7px 9px;font-size:12px}#sound button{padding:6px 7px;font-size:12px}}
+@media(max-height:560px){#sound{position:fixed;top:60px;left:3%}}
 </style>
-<body><div id="trees"></div><aside id="tools"><button aria-label="放大" id="plus">＋</button><button aria-label="还原视角" id="reset">100%</button><button aria-label="缩小" id="minus">−</button></aside><nav><button id="back">✧ 圣诞广场</button><button id="switch">⌂ 进小屋</button></nav>
+<body><div id="trees"></div><aside id="tools"><button aria-label="放大" id="plus">＋</button><button aria-label="还原视角" id="reset">100%</button><button aria-label="缩小" id="minus">−</button></aside><nav><button id="back">✧ 圣诞广场</button><div id="sound"><button id="music" aria-label="播放或暂停圣诞音乐">♫ 音乐</button><button id="tunes" aria-label="选曲和音量">☷</button></div><button id="switch">⌂ 进小屋</button></nav>
 <div id="preview"></div><header><small>✦　CHRISTMAS LETTERS　✦</small><h1 id="title">圣诞来信</h1><div id="desc">把你的挂念，挂在我的圣诞树上</div></header><footer id="foot"></footer>
-<dialog id="modal"><button id="close">×</button><div id="panel"></div></dialog><div id="toast"></div>
+<dialog id="jukebox"><button id="exitTunes" aria-label="关闭">×</button><h2>冬夜八音盒</h2><p id="now"></p><div id="songs"></div><p class="note">轻触曲名切换，三首依次循环。录音和听语音时会自动暂停。</p><label>音乐音量<input type="range" min="0" max="100" id="volume"></label><button class="main" id="toggleMusic">开始播放</button></dialog><dialog id="modal"><button id="close">×</button><div id="panel"></div></dialog><div id="toast"></div>
 <script>/*bundle*/</script></body></html>

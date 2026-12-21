@@ -1,3 +1,5 @@
+import {player} from './music'
+const music=player()
 import {world} from './scene'
 const $=id=>document.getElementById(id),demo=location.protocol==='file:',modal=$('modal'),panel=$('panel')
 let auth={},tree,scene,timer,rec,stream
@@ -35,7 +37,7 @@ async function api(op,data={},fresh=false){
 }
 function toast(s){clearTimeout(timer);(modal.open?modal:document.body).append($('toast'));$('toast').textContent=s;timer=setTimeout(()=>$('toast').textContent='',3300)}
 function bind(id,fn){$(id).onclick=async e=>{let b=e.currentTarget;b.disabled=true;try{await fn()}catch(e){toast(e.message)}finally{b.disabled=false}}}
-function stop(){stream?.getTracks().forEach(t=>t.stop());stream=null;rec=null}
+function stop(){music.stopVoice();stream?.getTracks().forEach(t=>t.stop());stream=null;rec=null}
 function show(title,html=''){stop();panel.innerHTML='<h2></h2>'+html;panel.firstChild.textContent=title;if(!modal.open)modal.showModal()}
 function close(){modal.close();stop()}
 modal.onclose=stop;bind('close',close)
@@ -260,12 +262,15 @@ function write(slot){
  bind('record',async()=>{
  if(rec){rec.stop();return}
  if(!window.MediaRecorder||!navigator.mediaDevices)return toast('当前浏览器请改用音频文件')
- stream=await navigator.mediaDevices.getUserMedia({audio:true})
+ music.record(true)
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){music.record(false);throw e}
  if(!modal.open||!$('record'))return stop()
- let parts=[],r=rec=new MediaRecorder(stream,{audioBitsPerSecond:48000})
+ let parts=[],r
+ try{r=rec=new MediaRecorder(stream,{audioBitsPerSecond:48000})}catch(e){stop();throw e}
+ r.onerror=()=>stop()
  r.ondataavailable=e=>parts.push(e.data)
  r.onstop=()=>{if(rec!==r)return;audio=new Blob(parts,{type:r.mimeType.split(';')[0]});stop();$('listen').hidden=false;$('listen').src=URL.createObjectURL(audio);$('record').textContent='重新录制';$('voice').value=''}
- r.start();$('record').textContent='停止录音';setTimeout(()=>{if(r.state==='recording')r.stop()},60000)
+ try{r.start()}catch(e){stop();throw e};$('record').textContent='停止录音';setTimeout(()=>{if(r.state==='recording')r.stop()},60000)
  })
  bind('send',async()=>{
  if(rec)return toast('请先停止录音')
