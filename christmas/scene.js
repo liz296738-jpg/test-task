@@ -254,18 +254,102 @@ function forestMap(layer){return texture(384,640,c=>{
  shade.addColorStop(0,'rgba(9,23,47,0)');shade.addColorStop(1,'rgba(19,39,58,.52)');c.fillStyle=shade;c.fillRect(0,0,384,640)
  if(layer<2){c.globalCompositeOperation='copy';c.filter='blur('+ (2-layer)*1.5+'px)';c.drawImage(c.canvas,0,0)}
 })}
-scene.fog=new T.Fog(0x3c5773,20.4,36.7)
+// Distant ridges recede into blue haze. Closer firs have radial boughs.
+scene.fog=new T.Fog(0x344f6e,19.5,34)
 const woods=new T.Group();out.add(woods)
-for(let j=0;j<3;j++){
- const firMat=new T.MeshBasicMaterial({opacity:.67+j*.16,map:forestMap(j),alphaTest:.18,transparent:true,depthWrite:false,color:[0x738fa6,0x95add0,0xc3d9ff][j]})
- const firs=new T.InstancedMesh(new T.PlaneGeometry(1,1),firMat,30)
- for(let i=0;i<30;i++){
- let h=(1.94+rand()*2.71)*(.77+.097*j),x=(i-15+rand())*.82
- dummy.position.set(x,-2.39+h/2,-13.9+j*3.12-rand()*1.6)
- dummy.rotation.set(0,0,(rand()-.5)*.08);dummy.scale.set(h*(.47+rand()*.29),h,1);dummy.updateMatrix();firs.setMatrixAt(i,dummy.matrix)
+for(let j=0;j<2;j++){
+ const m=new T.MeshBasicMaterial({map:forestMap(j),transparent:true,opacity:.55+j*.18,alphaTest:.035,depthWrite:false,color:j?0x99bbd4:0x7997b7})
+ const ridge=new T.InstancedMesh(new T.PlaneGeometry(),m,48)
+ for(let i=0;i<48;i++){
+ const x=(i-24+rand())*.68,z=-15.7+3.2*j-rand()*1.8
+ let crest=1.35+.49*Math.sin(x*1.13+j)+.24*Math.sin(x*2.75)+rand()*1.27
+ if(Math.abs(x)<.94)crest*=.72
+ const h=crest+.155*z+3.32
+ dummy.position.set(x,-3.32+h*.5,z)
+ dummy.rotation.set(0,0,(rand()-.5)*.125);dummy.scale.set(h*(.35+rand()*.32),h,1);dummy.updateMatrix();ridge.setMatrixAt(i,dummy.matrix)
  }
- firs.renderOrder=-10+j;woods.add(firs)
+ ridge.renderOrder=-12+j;woods.add(ridge)
 }
+// Each spray includes dark, hanging needles and broken caps of snow on its upper edge.
+const sprays=texture(512,512,c=>{
+ function line(x,y,u,v,t,color){
+ c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=color;c.lineWidth=t;c.stroke()
+ }
+ c.lineCap='round'
+ for(let row=0;row<2;row++){
+ let top=row*256+51
+ line(5,top,483,top+37,10,'#163146')
+ for(let i=0;i<135;i++){
+ let t=i/135,x=5+t*478,y=top+37*t+6*Math.sin(t*17)
+ let l=(.35+rand()*.63)*(168-t*127)
+ line(x,y,x+l*.39,y+l,7,'#10273a')
+ for(let k=0;k<19;k++){
+ let u=k/19,r=x+l*.39*u,b=y+l*u
+ line(r,b,r+rand()*40-12,b+rand()*22,3+rand()*4,['#1d394e','#26465c','#0e283a','#132e44'][k%4])
+ }
+ }
+ for(let k=0;k<(row?6:13);k++){
+ let t=rand()*.91,x=5+472*t,y=top+37*t+6*Math.sin(t*17)
+ for(let n=0;n<10;n++){
+ let f=n/10
+ c.fillStyle=n%3?'#8aa5bf':'#adc2d5';c.beginPath()
+ c.ellipse(x+f*44,y+rand()*8,9+rand()*13,5+rand()*18*(1-t*.68),.12,0,tau);c.fill()
+ }
+ }
+}})
+const firSurface=new T.MeshBasicMaterial({map:sprays,alphaTest:.35,vertexColors:true,side:T.DoubleSide})
+function firShape(type){
+ const verts=[],colors=[],uv=[],ix=[]
+ function emit(x,y,z,u,v,lum){
+ verts.push(x,y,z);colors.push(lum*.83,lum*.97,lum);uv.push(u,v)
+ }
+ const levels=18+type*2,lean=(rand()-.5)*.078
+ for(let j=0;j<levels;j++){
+ const h=.08+.9*j/levels,r=(.014+.255*Math.pow(1-h,.79))*(.75+.31*rand())
+ const count=6+Math.floor(rand()*4)
+ for(let k=0;k<count;k++){
+ const a=(k+rand()*.7)*tau/count+2*j,b=rand()*.054
+ const length=r*(.58+.65*rand()),drop=length*(.19+rand()*.54),lum=.48+rand()*.48
+ const start=verts.length/3,base=rand()<(.8-.14*type)?.5:0
+ for(let e=0;e<3;e++){
+ let f=e*.5,x=lean*h+Math.sin(a)*length*f,z=Math.cos(a)*length*f
+ let y=h+b-drop*f+length*.29*f*f
+ for(let t=0;t<2;t++)emit(x,y+(.24-t)*(.021+length*.39),z,f,base+.496*(1-t)+.002,lum*(.54+.46*f))
+ if(e){let n=start+2*e;ix.push(n-2,n-1,n,n,n-1,n+1)}
+ }
+ }
+ }
+ const g=new T.BufferGeometry()
+ for(let [n,v,d] of [['position',verts,3],['uv',uv,2],['color',colors,3]])g.setAttribute(n,new T.Float32BufferAttribute(v,d))
+ g.setIndex(ix);return g
+}
+const forms=Array.from({length:4},(_,i)=>firShape(i))
+const trunks=new T.InstancedMesh(new T.CylinderGeometry(.002,.014,1,6),new T.MeshBasicMaterial({color:0x132738}),36)
+woods.add(trunks)
+const flank=[]
+for(let j=0;j<4;j++){
+ const cluster=new T.InstancedMesh(forms[j],firSurface,9)
+ for(let i=0;i<9;i++){
+ const n=i*4+j,x=(n-17.5+rand()*.89)*.78,z=-8.15-rand()*3.75
+ let top=.58+rand()*2.14+.21*Math.sin(x*2.1)
+ if(Math.abs(x)<1.5)top*=.61
+ const h=top+2.64+z*.155
+ dummy.position.set(x,-2.64,z);dummy.rotation.set(0,rand()*tau,0);dummy.scale.set(h*(.78+rand()*.51),h,h*.81)
+ dummy.updateMatrix();cluster.setMatrixAt(i,dummy.matrix)
+ dummy.position.y+=h*.5;dummy.scale.set(h*.87,h,h*.87);dummy.updateMatrix();trunks.setMatrixAt(n,dummy.matrix)
+ }
+ woods.add(cluster)
+ const fir=new T.Mesh(forms[j],firSurface);woods.add(fir);flank.push(fir)
+}
+function frameForest(width){
+ flank.forEach((fir,i)=>{
+ let h=[4.83,4.37,3.82,3.99][i],side=i%2?1:-1
+ fir.rotation.y=i*1.77
+ fir.position.set(side*(width*.5+(i<2?.06:width<8?.68:-.81)),-2.61,i<2?-4.93:-6.18)
+ fir.scale.set(h*.85,h,h*.81)
+ })
+}
+glow(out,2.18,2.24,-5.25,3.75,0xb0d2ff,.105)
 obj(out,new T.SphereGeometry(1,40,24),0xfff4d6,2.18,2.24,-6,.335,.335,.335,true)
 for(let i=0;i<100;i++)obj(out,ball,cream,rand()*26-13,rand()*8-1,-9,.009+rand()*.014,undefined,undefined,true)
 bake(out)
@@ -283,15 +367,63 @@ for(let x of [-3.1,3.1]){
  for(let i=0;i<9;i++)obj(room,ball,i%2?gold:0xff5828,x+.5*Math.sin(i*4),-2.31,-1.2+i*.02,.18,.23+rand()*.49,.15,true)
 }
 bake(room)
-let points=new Float32Array(920*3)
-for(let i=0;i<points.length;i++)points[i]=rand()*(i%3===0?26:14)-(i%3===0?13:7)
-let geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(points,3))
-out.add(new T.Points(geo,new T.PointsMaterial({color:0xf2f8ff,size:.025,transparent:true,opacity:.68,depthWrite:false})))
+// One draw, immutable particle data. Drift is in seconds, independent of display refresh.
+const snowGeo=new T.BufferGeometry(),flakes=[],params=[]
+for(let i=0;i<1200;i++){
+ const layer=i<408?0:i<1092?1:2
+ const z=[-12.4,-5.25,2.8][layer]+rand()*[7.1,7.99,4.15][layer]
+ flakes.push(rand(),rand(),z)
+ params.push(rand(),rand()*tau,layer,rand())
+}
+snowGeo.setAttribute('position',new T.Float32BufferAttribute(flakes,3))
+snowGeo.setAttribute('variation',new T.Float32BufferAttribute(params,4))
+const weather=new T.ShaderMaterial({
+ transparent:true,depthWrite:false,depthTest:true,
+ uniforms:{seconds:{value:0},span:{value:18},unit:{value:1}},
+ vertexShader:`
+ attribute vec4 variation;
+ uniform float seconds,span,unit;
+ varying vec4 shape;
+ void main(){
+  float seed=variation.x, phase=variation.y, layer=variation.z, jitter=variation.w;
+  float nearLayer=step(1.5,layer),mid=step(.5,layer)-nearLayer;
+  float speed=(.19+.23*mid+.51*nearLayer)*(.67+.64*seed);
+  float y=mod(position.y*12.-seconds*speed,12.)-2.56;
+  float wind=seconds*speed*(.18+.16*jitter)+.19*sin(seconds*.54+phase)+.09*sin(seconds*.97+seed*18.);
+  float x=mod(position.x*span+wind,span)-span*.5;
+  vec4 clip=projectionMatrix*modelViewMatrix*vec4(x,y,position.z,1.);
+  gl_Position=clip;
+  float size=mix(1.65,3.25,jitter)+mid*(1.15+2.5*seed)+nearLayer*(6.+11.*seed);
+  float alpha=(.31+.26*mid-.035*nearLayer)*(.52+.48*jitter);
+  alpha*=smoothstep(-2.5,-1.98,y)*(1.-smoothstep(.55,.91,abs(clip.y)));
+  alpha*=.85+.15*sin(phase+seconds*(.62+seed));
+  float angle=phase+seconds*(.13+.37*jitter);
+  gl_PointSize=unit*size*(.96+.09*sin(angle));
+  shape=vec4(alpha,nearLayer,cos(angle),sin(angle));
+ }`,
+ fragmentShader:`
+ varying vec4 shape;
+ void main(){
+  vec2 v=gl_PointCoord*2.-1.;
+  v.x-=.18*v.y;
+  v.y*=1.-.22*shape.y;
+  vec2 q=mat2(shape.z,shape.w,-shape.w,shape.z)*v;
+  float hex=max(abs(q.y),dot(abs(q),vec2(.866,.5)));
+  float d=mix(length(v),hex,.32);
+  float core=1.-smoothstep(.065,.66-.12*shape.y,d);
+  float haze=1.-smoothstep(.0,1.,d);
+  float opacity=mix(core,.52*core+.48*haze,shape.y)+.11*haze;
+  gl_FragColor=vec4(.90,.96,1.,shape.x*opacity);
+ }`
+})
+const snowfall=new T.Points(snowGeo,weather);snowfall.frustumCulled=false;snowfall.renderOrder=4;out.add(snowfall)
 let used=[],drag=null,auto=true
 function resize(){
  const ratio=innerWidth/innerHeight,h=Math.max(11.6,6.15/ratio),w=h*ratio
- arrange(w);Object.assign(camera,{left:-w/2,right:w/2,top:h*.5+(ratio<.65?.12:0),bottom:-h*.5+(ratio<.65?.12:0),near:.1,far:60})
+ frameForest(w);arrange(w);Object.assign(camera,{left:-w/2,right:w/2,top:h*.5+(ratio<.65?.12:0),bottom:-h*.5+(ratio<.65?.12:0),near:.1,far:60})
  camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.setSize(innerWidth,innerHeight)
+ weather.uniforms.span.value=Math.max(16,w+1.2)
+ weather.uniforms.unit.value=renderer.getPixelRatio()*Math.min(1.2,Math.max(.83,innerHeight/820))
 }
 resize();window.addEventListener('resize',resize)
 canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,tree.rotation.y];auto=false;canvas.setPointerCapture(e.pointerId)}
@@ -328,8 +460,7 @@ let last=0
 renderer.setAnimationLoop(t=>{
  if(t-last<33)return
  if(auto)tree.rotation.y+=Math.min(80,t-last)*.000055;last=t;crown.rotation.y=-tree.rotation.y;lights.material.size=innerHeight*renderer.getPixelRatio()*.022
- for(let i=1;i<points.length;i+=3)if((points[i]-=.009+i%11*.001)<-4)points[i]=7
- geo.attributes.position.needsUpdate=true
+ weather.uniforms.seconds.value=t*.001
  renderer.render(scene,camera)
 })
 return {letters,toggle(){out.visible=!out.visible;room.visible=!out.visible;return room.visible},face(i){auto=false;tree.rotation.y=-slots[i].a}}
