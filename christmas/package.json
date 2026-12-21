@@ -1,0 +1,16 @@
+{
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "pg": "^8.23.1",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3"
+  },
+  "name": "christmas-letters",
+  "scripts": {
+    "start": "node server.mjs",
+    "build": "node build.mjs",
+    "test": "node build.mjs && node test.mjs"
+  }
+}
