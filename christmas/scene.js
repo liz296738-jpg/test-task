@@ -1,3 +1,4 @@
+import {village} from './village'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -8,8 +9,8 @@ document.body.prepend(canvas)
 const tree=new T.Group(),out=new T.Group(),room=new T.Group(),cards=new T.Group()
 scene.add(out,room,tree);tree.add(cards);room.visible=false
 camera.position.set(0,2.5,16);camera.lookAt(0,0,0)
-const sun=new T.DirectionalLight(0xffe0bd,2.1);sun.position.set(-5,8,5)
-scene.add(sun,new T.HemisphereLight(0xffefff,0x9981cd,1.8))
+const sun=new T.DirectionalLight(0xdfeaff,1.98);sun.position.set(-5,8,5)
+scene.add(sun,new T.HemisphereLight(0xfff1df,0x879ec8,1.62))
 let seed=17
 function rand(){return (seed=seed*16807%2147483647)/2147483647}
 const tau=Math.PI*2,ball=new T.SphereGeometry(1,10,7),box=new T.BoxGeometry(),gold=0xffb931,cream=0xfff4db,red=0x990f1c
@@ -38,10 +39,10 @@ function glow(g,x,y,z,d,c,o){
  const m=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(el),color:c,opacity:o,transparent:true,depthWrite:false}))
  m.position.set(x,y,z);m.scale.set(d,d,1);g.add(m)
 }
-glow(tree,0,2.93,.23,1.65,0xffda64,.42)
-glow(out,2.14,2.32,-5.5,2.5,0xffde99,.38)
+glow(tree,0,2.93,.23,1.44,0xffda64,.42)
+glow(out,2.18,2.24,-5.5,2.5,0xffde99,.38)
 for(let x of [-3.1,3.1])glow(room,x,-1.9,-.95,3.7,0xff7022,.59)
-for(let g of [out,room]){
+for(let g of [room]){
  const m=obj(g,new T.SphereGeometry(1,40,12),g===room?0x68262a:0x586f93,0,-2.5,0,2.19,.041,2.02)
 }
 
@@ -108,19 +109,19 @@ function add(geo,m,p,x,y,z,a=0,b=0,c=0){
 }
 const snow=mat(0xc1d2e9),bark=mat(0x332218),bronze=shiny(0xdca345,.8,.32),wire=mat(0x34210f)
 const baubles=[shiny(0xba0813),shiny(0x083d95),shiny(0xd69b47,.6,.39),shiny(0x890516)]
-const orb=new T.SphereGeometry(1,28,18),flake=new T.SphereGeometry(1,8,5),cap=new T.CylinderGeometry(1,1,1,10)
+const orb=new T.SphereGeometry(1,22,14),flake=new T.SphereGeometry(1,8,5),cap=new T.CylinderGeometry(1,1,1,10)
 mesh(new T.CylinderGeometry(.021,.14,5.3,14),bark).position.y=.13
 const R=y=>Math.max(.08,2.21-(y+1.68)*.469)
 for(let j=0;j<15;j++){
  const y=-1.61+j*.295,n=16-Math.floor(j*.68)
  for(let i=0;i<n;i++){
- const a=(i+rand()*.43)*tau/n+j*2.4,r=R(y)*(.83+.29*rand()),h=y+(rand()-.5)*.21
+ const a=(i+rand()*.43)*tau/n+j*2.4,r=R(y)*(.82+.32*rand()),h=y+(rand()-.5)*.21
  const D=V(Math.sin(a),0,Math.cos(a)),S=V(Math.cos(a),0,-Math.sin(a))
  const scale=Math.min(1,.28+r*.58),slope=(.22+rand()*.31)*scale
  function point(t){return D.clone().multiplyScalar(t*r).setY(h+slope*(1-t)-.095*Math.sin(Math.PI*t))}
  const tip=point(1),root=point(0)
  add(cap,bark,point(.5),.023*scale,tip.distanceTo(root),.023*scale,a,Math.PI/2+Math.atan2(slope,r))
- let count=Math.ceil(6+r*5)
+ let count=Math.ceil(7+r*5)
  for(let k=0;k<count;k++){
  const f=k/count,t=point(f),side=k%2?1:-1
  let end=point(f+(1-f)*(.46+rand()*.26)).addScaledVector(S,side*(.07+.32*(1-f)+rand()*.15)*scale)
@@ -183,58 +184,90 @@ const crown=mesh(sg,shiny(0xffc458,.73,.26));crown.position.y=2.89
 for(let [m,{geo,items}] of batches){
  let batch=new T.InstancedMesh(geo,m,items.length);items.forEach((v,i)=>batch.setMatrixAt(i,v));spruce.add(batch)
 }
+const parcels=new T.Group();spruce.add(parcels)
+const paperMap=texture(512,512,c=>{
+ c.fillStyle='#f7f0e9';c.fillRect(0,0,512,512)
+ for(let i=0;i<380;i++){
+ let a=rand()*512,b=rand()*512
+ c.strokeStyle='rgba(96,67,35,.08)';c.beginPath();c.moveTo(a,b);c.lineTo(a+rand()*64,b+rand()*44);c.stroke()
+ }
+})
 function gift(x,z,c,s){
- let g=new T.Group();spruce.add(g);g.position.set(x,-2.49,z);g.rotation.y=rand()*.8-.4
+ let g=new T.Group();parcels.add(g);g.position.set(x,-2.49,z);g.rotation.y=rand()*.8-.4
  let w=s*(.94+.32*rand()),h=s*(.67+.41*rand()),d=s*.95,paper=mat(c),silk=shiny(0xffcf78,.43,.43)
+ paper.map=paperMap;paper.bumpMap=paperMap;paper.bumpScale=.005
+ for(let k=0;k<3;k++){
+ const o=mesh(flake,snow,g);o.scale.set(w*(.075+rand()*.127),.018+rand()*.013,d*.082)
+ o.position.set((k-1)*w*.31,h+.004,d*(.38+rand()*.064))
+ }
  mesh(new RoundedBoxGeometry(w,h,d,2,.027),paper,g).position.y=h/2
  mesh(new RoundedBoxGeometry(w+.032,h*.18,d+.032,2,.015),paper,g).position.y=h*.91
  mesh(new RoundedBoxGeometry(w*.145,h+.012,d+.041,2,.014),silk,g).position.y=h/2
  mesh(new RoundedBoxGeometry(w+.041,h+.021,d*.125,2,.014),silk,g).position.y=h/2
  for(let k of [-1,1]){
- let o=mesh(new T.TorusGeometry(.128*s,.021*s,6,20),silk,g)
+ let o=mesh(new T.TorusGeometry(.146*s,.024*s,7,24),silk,g)
  o.position.set(k*.12*s,h+.078*s,0);o.scale.set(1,.54,1.52);o.rotation.z=k*.38
  }
 }
 for(let i=0;i<10;i++)gift(Math.sin(i*2.4)*1.73,Math.cos(i*2.4)*1.68,[red,0x064534,0x9e621e,0x621115][i%4],.39+rand()*.37)
+function flatten(group){
+ const byMaterial=new Map()
+ group.updateWorldMatrix(true,true)
+ const inverse=group.matrixWorld.clone().invert()
+ group.traverse(o=>{
+ if(!o.isMesh)return
+ const m=o.material,key=m.color.getHex()+':'+m.metalness+':'+m.roughness
+ if(!byMaterial.has(key))byMaterial.set(key,{m,list:[]})
+ const geo=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()
+ byMaterial.get(key).list.push(geo.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,o.matrixWorld)))
+ })
+ group.clear()
+ for(const {m,list} of byMaterial.values())group.add(new T.Mesh(mergeGeometries(list),m))
+}
+flatten(parcels)
 bake(tree)
-obj(out,box,0x92abcb,0,-2.62,8,80,.2,60)
-const forest=texture(384,640,c=>{
- function line(x,y,u,v,w,color){
+const arrange=village(out,texture,glow,rand)
+function forestMap(layer){return texture(384,640,c=>{
+ function stroke(x,y,u,v,w,color){
  c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=color;c.lineWidth=w;c.stroke()
  }
- line(192,630,192,20,6,'#11293f')
- for(let j=0;j<100;j++){
- const y=598-j*5.76,w=(y*.28+3)*(.47+.61*rand())
+ const tint=['#12253a','#172d42','#244259','#355374']
+ stroke(192,640,192,16,7,'#1a3044')
+ for(let level=0;level<31;level++){
+ let y=611-level*19.4
  for(let k of [-1,1]){
- let h=w*(.03+rand()*.38),s=rand()<.52
- line(192,y,192+w*k,y+h,5,'#142a3a')
- for(let n=0;n<28;n++){
- let x=192+k*w*n/28,v=y+h*n/28,b=rand()*22+7
- line(x,v,x+k*b*.56,v+b,5,'#132a3c')
- if(s)line(x,v-3,x+k*b*.52,v-6+rand()*5,rand()*7+1,'#718ba5')
+ let width=(y*.285+1)*(.37+.69*rand()),drop=width*(.16+rand()*.5)
+ let snow=rand()>.26
+ for(let i=0;i<24;i++){
+ let t=i/24,x=192+t*k*width,h=y+drop*(t-.37*t*t),b=(.3+rand()*.62)*(.19*y+12)*(1-t*.77)
+ stroke(x,h,x+k*b*.47,h+b*.62,4+rand()*8,tint[Math.floor(rand()*3)])
+ for(let n=0;n<8;n++){
+ let f=n/8
+ stroke(x+k*f*b*.47,h+f*b*.62,x+k*f*b*.47+k*rand()*16,h+f*b*.62+rand()*22,1+rand()*3,tint[Math.floor(rand()*4)])
  }
- }}
-})
-const firMat=new T.MeshBasicMaterial({map:forest,alphaTest:.3})
+ if(snow&&rand()>.12)stroke(x,h-4,x+k*10,h-4+rand()*6,rand()*7+3,rand()>.5?'#839bb2':'#536e89')
+ }
+ }
+ }
+ c.globalCompositeOperation='source-atop'
+ let shade=c.createLinearGradient(0,50,0,635)
+ shade.addColorStop(0,'rgba(9,23,47,0)');shade.addColorStop(1,'rgba(19,39,58,.52)');c.fillStyle=shade;c.fillRect(0,0,384,640)
+ if(layer<2){c.globalCompositeOperation='copy';c.filter='blur('+ (2-layer)*1.5+'px)';c.drawImage(c.canvas,0,0)}
+})}
+scene.fog=new T.Fog(0x3c5773,20.4,36.7)
 const woods=new T.Group();out.add(woods)
-const firs=new T.InstancedMesh(new T.PlaneGeometry(1,1),firMat,52)
-for(let i=0;i<52;i++){
- let h=1.94+rand()*3.02,x=rand()*26-13
- dummy.position.set(x,-2.5+h/2,-6-rand()*7);dummy.rotation.set(0,0,0);dummy.scale.set(h*.57,h,1);dummy.updateMatrix();firs.setMatrixAt(i,dummy.matrix)
-}
-woods.add(firs)
-for(let x of [-10,-6,-2.95,2.95,6,10]){
- let z=-3-Math.abs(x)*.5
- obj(out,box,0x502b22,x,-1.55,z,2,2,1.8)
- for(let k of [-1,1]){
- obj(out,box,0xbcd0eb,x+k*.6,-.12,z,1.83,.26,2.4).rotation.z=-k*.65
- glow(out,x+k*.45,-1.35,z+1.15,1.8,0xff9922,.45);for(let u of [-1,1])for(let v of [-1,1])obj(out,box,0xffbc64,x+k*.45+u*.115,-1.35+v*.16,z+1,.19,.282,.05,true)
+for(let j=0;j<3;j++){
+ const firMat=new T.MeshBasicMaterial({opacity:.67+j*.16,map:forestMap(j),alphaTest:.18,transparent:true,depthWrite:false,color:[0x738fa6,0x95add0,0xc3d9ff][j]})
+ const firs=new T.InstancedMesh(new T.PlaneGeometry(1,1),firMat,30)
+ for(let i=0;i<30;i++){
+ let h=(1.94+rand()*2.71)*(.77+.097*j),x=(i-15+rand())*.82
+ dummy.position.set(x,-2.39+h/2,-13.9+j*3.12-rand()*1.6)
+ dummy.rotation.set(0,0,(rand()-.5)*.08);dummy.scale.set(h*(.47+rand()*.29),h,1);dummy.updateMatrix();firs.setMatrixAt(i,dummy.matrix)
  }
- for(let b=-2.4;b<-.57;b+=.15)obj(out,box,0x321d16,x,b,z+.92,2,.022,.035)
- obj(out,box,0x763951,x+.59,-.1,z,.29,1.5,.4)
+ firs.renderOrder=-10+j;woods.add(firs)
 }
-obj(out,ball,0xfff1d5,2.14,2.32,-6,.345,.345,.345,true)
-for(let i=0;i<180;i++)obj(out,ball,cream,rand()*26-13,rand()*8-1,-9,.009+rand()*.014,undefined,undefined,true)
+obj(out,new T.SphereGeometry(1,40,24),0xfff4d6,2.18,2.24,-6,.335,.335,.335,true)
+for(let i=0;i<100;i++)obj(out,ball,cream,rand()*26-13,rand()*8-1,-9,.009+rand()*.014,undefined,undefined,true)
 bake(out)
 obj(room,box,0x7c3238,0,2,-4,50,14,.1)
 obj(room,box,0x9f573d,0,-2.6,8,50,.2,60)
@@ -250,14 +283,14 @@ for(let x of [-3.1,3.1]){
  for(let i=0;i<9;i++)obj(room,ball,i%2?gold:0xff5828,x+.5*Math.sin(i*4),-2.31,-1.2+i*.02,.18,.23+rand()*.49,.15,true)
 }
 bake(room)
-let points=new Float32Array(1300*3)
+let points=new Float32Array(920*3)
 for(let i=0;i<points.length;i++)points[i]=rand()*(i%3===0?26:14)-(i%3===0?13:7)
 let geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(points,3))
-out.add(new T.Points(geo,new T.PointsMaterial({color:0xffffff,size:.034,transparent:true,opacity:.8})))
+out.add(new T.Points(geo,new T.PointsMaterial({color:0xf2f8ff,size:.025,transparent:true,opacity:.68,depthWrite:false})))
 let used=[],drag=null,auto=true
 function resize(){
  const ratio=innerWidth/innerHeight,h=Math.max(11.6,6.15/ratio),w=h*ratio
- Object.assign(camera,{left:-w/2,right:w/2,top:h*.5+(ratio<.65?.12:0),bottom:-h*.5+(ratio<.65?.12:0),near:.1,far:60})
+ arrange(w);Object.assign(camera,{left:-w/2,right:w/2,top:h*.5+(ratio<.65?.12:0),bottom:-h*.5+(ratio<.65?.12:0),near:.1,far:60})
  camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.setSize(innerWidth,innerHeight)
 }
 resize();window.addEventListener('resize',resize)
@@ -288,8 +321,9 @@ function letters(s){
  for(let k of [-1,1])obj(g,box,0xc48749,k*.09,.055,.028,.225,.014,.009).rotation.z=k*.54
  obj(g,ball,red,0,-.015,.044,.049)
  obj(g,box,gold,0,.19,0,.012,.14,.01)
- bake(g)
- }}
+ }
+ flatten(cards)
+}
 let last=0
 renderer.setAnimationLoop(t=>{
  if(t-last<33)return
