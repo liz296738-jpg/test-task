@@ -45,19 +45,52 @@ function home(){
 }
 const qq='<input id="qq" inputmode="numeric" maxlength="12" placeholder="QQ 号（仅作账号）">'
 function create(){
- show('种下圣诞树',qq+'<input id="name" maxlength="20" placeholder="给树取个名字，如小泽的圣诞树"><p class="note">默认凭码拜访。QQ 号仅作账号标识，不会展示，也不验证 QQ 身份。请保存创建后生成的私密钥匙，丢失后无法找回。每个 QQ 号限一棵。</p>'+btn('ok','种下这棵树',true))
+ show('种下圣诞树',qq+'<input id="name" maxlength="20" placeholder="给树取个名字，如小泽的圣诞树"><p class="note">默认凭码拜访。QQ 号仅作账号标识，不会展示，也不验证 QQ 身份。本机只需输入 QQ 号。换设备需提前保存树主钥匙。每个 QQ 号限一棵。</p>'+btn('ok','种下这棵树',true))
  bind('ok',async()=>{
  let name=$('name').value.trim(),qq=$('qq').value.trim()
  if(!name||!/^\d{5,12}$/.test(qq))return toast('请填写 QQ 号和树名')
- let a=await api('create',{name,qq});put('auth',a);await enter(a);manage()
+ let a=await api('create',{name,qq});remember(qq,a);await enter(a);manage()
  })
 }
+function remember(qq,a){
+ put('auth',a)
+ put('owner:'+qq,a)
+}
+function forget(){
+ const saved=get('auth')
+ for(const k of Object.keys(localStorage)){
+ if(k.startsWith('xmas26owner:')&&get(k.slice(6))?.code===auth.code)localStorage.removeItem(k)
+ }
+ if(saved?.code===auth.code)put('auth',null)
+}
 function mine(){
- let a=get('auth')
- show('我的圣诞树',(a?btn('saved','进入上次的树',true):'')+(a?'<p>换设备或切换账号</p>':'<p class="note">已有树可用 QQ 号和钥匙登录。还没有树？</p>'+btn('firstTree','种一棵新树'))+qq+'<input id="secret" type="password" placeholder="私密树主钥匙">'+btn('login','找回我的树'))
- if(!a)bind('firstTree',create)
- if(a)bind('saved',async()=>{await enter(a)})
- bind('login',async()=>{let secret=$('secret').value.trim(),t=await api('login',{qq:$('qq').value.trim(),secret},true);let found={secret,code:t.code};put('auth',found);await enter(found)})
+ const a=get('auth')
+ show('我的圣诞树',qq+btn('login','登录我的树',true)+(a?btn('saved','进入上次的树'):'')+btn('firstTree','新建圣诞树')+'<div id="recover"></div>')
+ bind('firstTree',create)
+ if(a)bind('saved',()=>enter(a))
+ $('qq').onkeydown=e=>{if(e.key==='Enter')$('login').click()}
+ bind('login',async()=>{
+ const id=$('qq').value.trim()
+ if(!/^[1-9]\d{4,11}$/.test(id))return toast('请填写有效的 QQ 号')
+ const token=get('owner:'+id)||a
+ if(token){
+ try{
+ const t=await api('login',{qq:id,secret:token.secret},true)
+ const saved={code:t.code,secret:token.secret}
+ remember(id,saved);await enter(saved);return
+ }catch(e){if(!e.message.includes('钥匙'))throw e}
+ }
+ recover(id)
+ })
+}
+function recover(id){
+ show('在此设备登录','<p>这台设备还没保存过这个账号。输入一次原来的树主钥匙，以后只需填 QQ 号。</p><input id="keyInput" autocomplete="off" placeholder="粘贴树主钥匙">'+btn('unlock','验证并进入',true)+btn('againLogin','返回登录'))
+ bind('againLogin',mine)
+ bind('unlock',async()=>{
+ const secret=$('keyInput').value.trim()
+ const t=await api('login',{qq:id,secret},true)
+ const saved={code:t.code,secret};remember(id,saved);await enter(saved)
+ })
 }
 function visit(){
  show('拜访一棵树','<input id="code" inputmode="numeric" maxlength="6" placeholder="六位圣诞码">'+btn('go','进入圣诞世界',true))
@@ -161,11 +194,11 @@ async function action(op,index){
  }catch(e){toast(e.message);if(placing)await refresh().catch(()=>{})}finally{busy=false}
 }
 function manage(){
- show('树主手册','<p>圣诞码　<b>'+tree.code+'</b></p>'+btn('share','复制拜访邀请',true)+'<p>树主钥匙 · 请单独保存，切勿分享</p><input readonly id="key"><p class="note">'+(demo?'单机试玩，无法跨设备分享。':'北京时间 '+new Date(tree.open+28800000).toISOString().slice(0,16).replace('T',' ')+' 开始拆信。')+' 朋友凭圣诞码进入。</p>'+btn('logout','退出本机')+btn('del','删除树'))
+ show('树主手册','<p>圣诞码　<b>'+tree.code+'</b></p>'+btn('share','复制拜访邀请',true)+'<details><summary>换设备登录</summary><p>换设备或清理缓存前，请保存树主钥匙，切勿分享。</p><input readonly id="key"></details><p class="note">'+(demo?'单机试玩，无法跨设备分享。':'北京时间 '+new Date(tree.open+28800000).toISOString().slice(0,16).replace('T',' ')+' 开始拆信。')+' 朋友凭圣诞码进入。</p>'+btn('logout','退出本机')+btn('del','删除树'))
  $('key').value=auth.secret
  bind('share',async()=>{let s='来我的圣诞树挂一封信吧！圣诞码 '+tree.code+(demo?'（仅本机试玩）':' '+location.origin);try{await navigator.clipboard.writeText(s);toast('邀请已复制')}catch{prompt('复制邀请',s)}})
- bind('logout',()=>{put('auth',null);home()})
- bind('del',async()=>{if(prompt('删除后所有信件无法恢复。输入圣诞码确认')===tree.code){await api('delete');put('auth',null);home()}})
+ bind('logout',()=>{forget();home()})
+ bind('del',async()=>{if(prompt('删除后所有信件无法恢复。输入圣诞码确认')===tree.code){await api('delete');forget();home()}})
 }
 function inbox(){
  show('圣诞信箱',tree.slots.length?'':'<p>第一封信还在路上。</p>')
