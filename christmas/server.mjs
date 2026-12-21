@@ -4,13 +4,11 @@ import {randomBytes,randomInt,createHash} from 'node:crypto'
 import pg from 'pg'
 const db=process.env.LOCAL_TEST?new (await import('@electric-sql/pglite')).PGlite():new pg.Pool({connectionString:process.env.DATABASE_URL,max:5})
 const query=async(sql,...args)=>(await db.query(sql,args)).rows
-await query('create table if not exists trees(code text primary key, qq text unique, secret text, name text, listed boolean default false, ticket text unique)')
+await query('create table if not exists trees(code text primary key, qq text unique, secret text, name text)')
 await query('create table if not exists letters(code text references trees on delete cascade, slot int, body jsonb, primary key(code,slot))')
 await query('alter table trees add column if not exists style int not null default 0')
-await query('alter table trees add column if not exists theme int not null default 0')
 await query('alter table trees add column if not exists allow_decor boolean not null default true')
 await query('create table if not exists ornaments(id serial primary key,code text references trees on delete cascade,slot int,kind int,unique(code,slot))')
-await query('create table if not exists wall_photos(code text references trees on delete cascade,slot int,photo text,primary key(code,slot))')
 const html=readFileSync('dist.html'), open=Date.parse(process.env.OPEN_AT||'2026-12-24T20:00:00+08:00')
 if(!Number.isFinite(open))throw Error('Invalid OPEN_AT')
 const hash=x=>createHash('sha256').update(String(x)).digest('hex'),key=()=>randomBytes(24).toString('hex')
@@ -19,23 +17,22 @@ setInterval(()=>limits.clear(),60000)
 function check(ok,msg='请检查填写内容'){if(!ok)throw new Error(msg,{cause:400})}
 const str=(x,n)=>typeof x==='string'&&x.length<=n
 async function api(p,ip){
- const {op,qq,secret,slot,body,ticket}=p
+ const {op,qq,secret,slot,body}=p
  const bucket=ip+':'+op,count=(limits.get(bucket)||0)+1
- check(['room','wall','theme','prune','move','unhang','hang','create','login','list','visit','send','read','publish','delete'].includes(op))
+ check(['prune','move','unhang','hang','create','login','visit','send','read','delete'].includes(op))
  limits.set(bucket,count)
- check(count<=({create:3,send:8,hang:12,room:30,wall:12,visit:75,login:10}[op]||120),'操作较多，请稍后再试')
- if(op==='list')return await query('select name,ticket,style,(select json_agg(kind order by slot) from ornaments where code=trees.code) as kinds from trees where listed order by random() limit 48')
+ check(count<=({create:3,send:8,hang:12,visit:75,login:10}[op]||120),'操作较多，请稍后再试')
  if(op==='create'||op==='login')check(/^[1-9]\d{4,11}$/.test(qq)&&typeof qq==='string','请填写有效的 QQ 号')
  if(op==='create'){
  check(str(p.name,20)&&p.name.trim())
  const secret=key()
  for(let i=0;i<5;i++){
  let code=String(randomInt(100000,1000000))
- if((await query('insert into trees(code,qq,secret,name,listed,ticket) values($1,$2,$3,$4,false,$5) on conflict(code) do nothing returning code',code,qq,hash(secret),p.name.trim(),key())).length)return {code,secret}
+ if((await query('insert into trees(code,qq,secret,name) values($1,$2,$3,$4) on conflict(code) do nothing returning code',code,qq,hash(secret),p.name.trim())).length)return {code,secret}
  }
  throw Error()
  }
- let [t]=op==='login'?await query('select * from trees where qq=$1',qq):ticket?await query('select * from trees where listed and ticket=$1',ticket):await query('select * from trees where code=$1',String(p.code))
+ let [t]=op==='login'?await query('select * from trees where qq=$1',qq):await query('select * from trees where code=$1',String(p.code))
  check(t,'未找到这棵树，请检查圣诞码或账号')
  let owner=hash(secret)===t.secret,code=t.code
  if(op==='send'){
@@ -70,29 +67,14 @@ async function api(p,ip){
  check(rows.length,'装饰已经变动，请重新打开')
  return {}
  }
- if(op==='room')return {photos:await query('select slot,photo from wall_photos where code=$1',code),theme:t.theme}
- if(op==='wall'){
- check(slot===0||slot===1)
- check(str(p.photo,520000)&&(!p.photo||/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(p.photo)),'请上传较小的照片')
- if(p.photo)await query('insert into wall_photos values($1,$2,$3) on conflict(code,slot) do update set photo=excluded.photo',code,slot,p.photo)
- else await query('delete from wall_photos where code=$1 and slot=$2',code,slot)
- return {}
- }
- if(op==='theme'){
- check([0,1,2].includes(p.theme))
- await query('update trees set theme=$2 where code=$1',code,p.theme)
- return {}
- }
-
  if(op==='delete'){await query('delete from trees where code=$1',code);return {}}
- if(op==='publish')await query('update trees set listed=$2 where code=$1',code,t.listed=p.listed===true)
  if(op==='read'){
  check(Date.now()>=open,'还没到拆信时间')
  const [letter]=await query('select body from letters where code=$1 and slot=$2',code,slot)
  check(letter,'没有找到这封信')
  return letter.body
  }
- return {ticket:owner&&t.listed?t.ticket:undefined,style:t.style,allow:t.allow_decor,ornaments:await query('select id,slot,kind from ornaments where code=$1 order by id',code),name:t.name,listed:t.listed,owner,code:owner?code:undefined,slots:(await query('select slot from letters where code=$1 order by slot',code)).map(x=>x.slot),open,now:Date.now()}
+ return {style:t.style,allow:t.allow_decor,ornaments:await query('select id,slot,kind from ornaments where code=$1 order by id',code),name:t.name,owner,code:owner?code:undefined,slots:(await query('select slot from letters where code=$1 order by slot',code)).map(x=>x.slot),open,now:Date.now()}
 }
 http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')

@@ -4,18 +4,14 @@
 #tools{position:absolute;right:10px;top:53%;transform:translateY(-50%);border-radius:22px;background:#0717338c;backdrop-filter:blur(12px);border:1px solid #ffffff35;overflow:hidden}
 #tools button{display:block;width:42px;height:40px;background:transparent;padding:0;font-size:22px;box-shadow:none}
 #tools #reset{font-size:12px;height:32px;color:#ffe2a4}
-#trees button{position:absolute;display:flex;align-items:end;justify-content:center;transform:translate(-50%,-100%);border-radius:0;width:min(39vw,210px);background:none;box-shadow:none;padding:0}
-#trees span{padding:3px 12px;background:#0e1f3bdd;border:1px solid #ffffff55;border-radius:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
 #decorate{background:#fff2d8;color:#653617}#foot #write{min-width:148px}#foot strong{padding:7px 14px;border-radius:20px;background:#0e1f3bc9}
-#panel button{margin-right:4px}#allow{width:auto}#sample{max-height:32vh;object-fit:contain}
+#panel button{margin-right:4px}#allow{width:auto}
 .chosen{background:#ffdf97;color:#56340b}#options{display:grid;grid-template-columns:1fr 1fr}
 .closeup header{opacity:0}.closeup footer span{display:none}#toast{pointer-events:none}
 @media(max-width:440px){#foot button:not(.main){font-size:13px;padding:11px 12px}#foot div{gap:5px}#tools{right:5px;top:65%}#tools button{width:36px;height:35px}#tools #reset{font-size:11px}}
-@media(max-height:560px){#tools{top:45%}#tools button{height:30px}#trees button{width:23vw}header h1{font-size:22px}#desc{font-size:12px}}
+@media(max-height:560px){#tools{top:45%}#tools button{height:30px}header h1{font-size:22px}#desc{font-size:12px}}
 #foot button[hidden]{display:none}#toast{top:22%}
-@media(max-height:560px){#trees span{padding:1px 7px;font-size:11px}}
-#trees:has(.basicTree){position:absolute;top:27%;width:100%;text-align:center}#trees button.basicTree{position:static;display:inline-block;transform:none}
-#sound{display:flex;pointer-events:auto;border-radius:24px;background:#10193eab;border:1px solid #ffffff42;overflow:hidden}
+#sound{margin-left:auto;display:flex;pointer-events:auto;border-radius:24px;background:#10193eab;border:1px solid #ffffff42;overflow:hidden}
 #sound button{box-shadow:none;background:none;padding:7px 10px;border-radius:0;font-size:13px}
 #sound #tunes{border-left:1px solid #ffffff3b;padding:6px 11px;color:#fff1cb}
 #sound #music.playing{color:#ffdfa0}
@@ -24,9 +20,9 @@
 #jukebox #volume{padding:0;accent-color:#604990;margin:14px 0 18px}
 #jukebox #now{font-size:14px;color:#785a64}
 @media(max-width:370px){nav{padding:0 2%}nav button{padding:7px 9px;font-size:12px}#sound button{padding:6px 7px;font-size:12px}}
-@media(max-height:560px){#sound{position:fixed;top:60px;left:3%}}
+
 </style>
-<body><div id="trees"></div><aside id="tools"><button aria-label="放大" id="plus">＋</button><button aria-label="还原视角" id="reset">100%</button><button aria-label="缩小" id="minus">−</button></aside><nav><button id="back">✧ 圣诞广场</button><div id="sound"><button id="music" aria-label="播放或暂停圣诞音乐">♫ 音乐</button><button id="tunes" aria-label="选曲和音量">☷</button></div><button id="switch">⌂ 进小屋</button></nav>
+<body><aside id="tools"><button aria-label="放大" id="plus">＋</button><button aria-label="还原视角" id="reset">100%</button><button aria-label="缩小" id="minus">−</button></aside><nav><button id="back" hidden>‹ 首页</button><div id="sound"><button id="music" aria-label="播放或暂停圣诞音乐">♫ 音乐</button><button id="tunes" aria-label="选曲和音量">☷</button></div></nav>
 <div id="preview"></div><header><small>✦　CHRISTMAS LETTERS　✦</small><h1 id="title">圣诞来信</h1><div id="desc">把你的挂念，挂在我的圣诞树上</div></header><footer id="foot"></footer>
 <dialog id="jukebox"><button id="exitTunes" aria-label="关闭">×</button><h2>冬夜八音盒</h2><p id="now"></p><div id="songs"></div><p class="note">轻触曲名切换，三首依次循环。录音和听语音时会自动暂停。</p><label>音乐音量<input type="range" min="0" max="100" id="volume"></label><button class="main" id="toggleMusic">开始播放</button></dialog><dialog id="modal"><button id="close">×</button><div id="panel"></div></dialog><div id="toast"></div>
 <script>/*bundle*/</script></body></html>

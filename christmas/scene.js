@@ -6,8 +6,8 @@ export function world(select,action){
 const scene=new T.Scene(),camera=new T.OrthographicCamera(),renderer=new T.WebGLRenderer({alpha:true,antialias:true})
 const canvas=renderer.domElement
 document.body.prepend(canvas)
-const tree=new T.Group(),out=new T.Group(),room=new T.Group(),cards=new T.Group()
-scene.add(out,room,tree);tree.add(cards);room.visible=false
+const tree=new T.Group(),out=new T.Group(),cards=new T.Group()
+scene.add(out,tree);tree.add(cards)
 camera.position.set(0,2.5,16);camera.lookAt(0,0,0)
 const sun=new T.DirectionalLight(0xdfeaff,1.98);sun.position.set(-5,8,5)
 scene.add(sun,new T.HemisphereLight(0xfff1df,0x879ec8,1.62))
@@ -41,11 +41,6 @@ function glow(g,x,y,z,d,c,o){
 }
 glow(tree,0,2.93,.23,1.44,0xffda64,.42)
 glow(out,2.18,2.24,-5.5,2.5,0xffde99,.38)
-for(let x of [-3.1,3.1])glow(room,x,-1.9,-.95,3.7,0xff7022,.59)
-for(let g of [room]){
- const m=obj(g,new T.SphereGeometry(1,40,12),g===room?0x68262a:0x586f93,0,-2.5,0,2.19,.041,2.02)
-}
-
 // Individual radial boughs carry overlapping sprays, snow and ornaments.
 document.body.style.background='radial-gradient(ellipse at 50% 66%,#8395b1 0%,#2c4a6b 38%,#0c2340 64%,#041025 92%)'
 const spruce=new T.Group();tree.add(spruce)
@@ -353,20 +348,6 @@ glow(out,2.18,2.24,-5.25,3.75,0xb0d2ff,.105)
 obj(out,new T.SphereGeometry(1,40,24),0xfff4d6,2.18,2.24,-6,.335,.335,.335,true)
 for(let i=0;i<100;i++)obj(out,ball,cream,rand()*26-13,rand()*8-1,-9,.009+rand()*.014,undefined,undefined,true)
 bake(out)
-obj(room,box,0x7c3238,0,2,-4,50,14,.1)
-obj(room,box,0x9f573d,0,-2.6,8,50,.2,60)
-for(let i=-18;i<=18;i++)obj(room,box,0x54253b,i,2,-3.9,.055,14,.1)
-for(let x of [-3.5,3.5,-8,8]){
- obj(room,box,0x422443,x,.9,-3.6,2.5,4,.3)
- for(let a of [-1,1])for(let b of [-1,1])obj(room,box,0x324d96,x+a*.54,.9+b*.92,-3.4,.99,1.71,.08)
-}
-for(let x of [-3.1,3.1]){
- obj(room,box,0x643035,x,-1.55,-2,2.5,1.9,1)
- obj(room,box,0xedab6c,x,-.54,-2,2.8,.22,1.3)
- obj(room,box,0x281424,x,-1.75,-1.4,1.65,1.4,.1)
- for(let i=0;i<9;i++)obj(room,ball,i%2?gold:0xff5828,x+.5*Math.sin(i*4),-2.31,-1.2+i*.02,.18,.23+rand()*.49,.15,true)
-}
-bake(room)
 // One draw, immutable particle data. Drift is in seconds, independent of display refresh.
 const snowGeo=new T.BufferGeometry(),flakes=[],params=[]
 for(let i=0;i<1200;i++){
@@ -470,94 +451,6 @@ function dress(items=[],style=0){
  }
  flatten(decor);pins()
 }
-const framePlanes=[]
-let wallMaterial
-for(const m of room.children)if(m.material?.color.getHex()===0x7c3238)wallMaterial=m.material
-const festoon=new T.Group();room.add(festoon)
-for(let n=0;n<61;n++){
- const x=(n-30)*.17,y=2.74+.29*Math.cos(x*1.83)
- obj(festoon,ball,0x0b4736,x,y,-3.07,.139,.105,.095)
- if(n%2===0)obj(festoon,ball,n%4===0?0xffdd89:0xf77451,x,y-.08,-2.97,.041,undefined,undefined,true)
-}
-bake(festoon)
-for(let i=0;i<2;i++){
- let g=new T.Group();room.add(g)
- g.position.set(i?2.22:-2.22,1.01,-3.03)
- obj(g,box,0xa96e33,0,0,0,1.36,1.7,.09)
- obj(g,box,0xffe4c4,0,0,.06,1.26,1.59,.05)
- let surface=mesh(new T.PlaneGeometry(1.1,1.42),new T.MeshBasicMaterial({color:0xffffff}),g)
- surface.position.z=.1;framePlanes.push(surface)
-}
-const blank=texture(256,330,c=>{
- c.fillStyle='#193756';c.fillRect(0,0,256,330)
- c.fillStyle='#ffdc94';c.beginPath();c.arc(184,64,27,0,tau);c.fill()
- for(let i=0;i<3;i++){c.fillStyle=['#5c7890','#365476','#d6e9fb'][i];c.beginPath();c.moveTo(0,330);for(let x=0;x<=256;x++)c.lineTo(x,190+i*43-36*Math.cos(x*.022+i*1.98));c.lineTo(256,330);c.fill()}
- c.fillStyle='white';c.textAlign='center';c.font='40px serif';c.fillText('+',128,155)
-})
-let roomEpoch=0
-function interior(data){
- room.visible=!!data;out.visible=!data
- const epoch=++roomEpoch
- if(wallMaterial)wallMaterial.color.setHex([0x7c3238,0x204f4a,0x373366][data?.theme||0])
- framePlanes.forEach((pl,i)=>{
- let m=pl.material
- if(m.map&&m.map!==blank)m.map.dispose()
- m.map=blank;m.needsUpdate=true
- let url=data?.photos.find(x=>x.slot===i)?.photo
- if(!url)return
- new T.TextureLoader().load(url,t=>{
- if(epoch!==roomEpoch){t.dispose();return}
- t.colorSpace=T.SRGBColorSpace
- const ratio=t.image.width/t.image.height/(1.1/1.42)
- t.repeat.set(Math.min(1,1/ratio),Math.min(1,ratio));t.offset.set((1-t.repeat.x)/2,(1-t.repeat.y)/2)
- m.map=t;m.needsUpdate=true
- })
- })
-}
-const grove=new T.Group();scene.add(grove)
-let town=[],markers=[]
-const previewMat=new T.MeshBasicMaterial({map:sprays,alphaTest:.29,side:T.DoubleSide,color:0x8beacb})
-const trunkMat=mat(0x563521)
-const island=new T.SphereGeometry(1,30,10),rimMat=shiny(0xeaca91,.64,.37)
-const veil=mesh(new T.PlaneGeometry(72,60),new T.MeshBasicMaterial({color:0x04132e,transparent:true,opacity:.54,depthWrite:false}),out)
-veil.visible=false;veil.position.z=8.7;veil.renderOrder=5
-function villagePage(list){
- grove.traverse(o=>{if(o.userData.temp)o.geometry.dispose()})
- grove.clear();town=list||[];tree.visible=!list;grove.visible=!!list;veil.visible=!!list;markers=[]
- if(!list)return
- list.forEach((entry,i)=>{
- const g=new T.Group();grove.add(g)
- const seed=[...entry.ticket].reduce((s,c)=>s+c.charCodeAt(0),0)
- let base=mesh(island,snow,g);base.scale.set(.435,.076,.415)
- const rim=mesh(island,rimMat,g);rim.position.y=-.048;rim.scale.set(.425,.06,.39)
- let pine=mesh(forms[seed%4],previewMat,g)
- pine.rotation.y=seed;pine.scale.set(1.45*widths[entry.style||0],1,1.45)
- let stem=mesh(cap,trunkMat,g);stem.position.y=.5;stem.scale.set(.016,1,.016)
- let top=mesh(sg,bronze,g);top.position.y=1.042;top.scale.setScalar(.185)
- const group=new T.Group();g.add(group)
- for(let j=0;j<20;j++){
- let h=.16+j*.039,r=.31*(1-h),a=j*2.34+seed
- let o=mesh(flake,charmMats[entry.kinds?.[j]??((j+seed)%3)],group)
- o.position.set(Math.sin(a)*r,h,.32*(1-h));o.scale.setScalar(j<(entry.kinds?.length||0)?.041:.023)
- }
- flatten(group);for(let o of group.children)o.userData.temp=true
- markers.push(g)
- })
- layoutGrove()
-}
-function layoutGrove(){
- let w=camera.right-camera.left,h=camera.top-camera.bottom
- const wide=innerWidth/innerHeight>.82,cols=Math.min(wide?3:2,town.length),rows=Math.ceil(town.length/cols)
- markers.forEach((g,i)=>{
- let row=Math.floor(i/cols),num=Math.min(cols,town.length-row*cols)
- const x=.5+(i%cols-(num-1)/2)*(wide?.25:.435),y=rows===1?.61:.21+.56*(row+1)/rows
- let s=Math.min(h*.371/rows,w*.35,3.95)
- g.scale.setScalar(s)
- g.position.copy(V(2*x-1,1-2*y,0).unproject(camera));g.position.addScaledVector(camera.getWorldDirection(V()),-26+row*.27)
- const label=document.getElementById('pine'+i)
- if(label){label.style.left=x*100+'%';label.style.top=(y*innerHeight+25)+'px';label.style.height=Math.min(s/h*innerHeight*1.1+26,innerHeight*.55/rows)+'px'}
- })
-}
 let focusX=0,focusY=0
 function zoomTo(next,x=innerWidth/2,y=innerHeight/2,moveX=0,moveY=0){
  const z=T.MathUtils.clamp(next,1,3.6),prev=camera.zoom
@@ -577,12 +470,10 @@ function gesture(){
  return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,dist:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
 }
 canvas.addEventListener('wheel',e=>{
- if(grove.visible)return
  e.preventDefault();auto=false
  zoomTo(camera.zoom*Math.exp(-e.deltaY*(e.deltaMode?.04:.0017)),e.clientX,e.clientY)
 },{passive:false})
 canvas.onpointerdown=e=>{
- if(grove.visible)return
  auto=false;canvas.setPointerCapture(e.pointerId)
  touches.set(e.pointerId,{x:e.clientX,y:e.clientY})
  if(touches.size===1){block=false;drag=[e.clientX,e.clientY]}
@@ -606,13 +497,8 @@ function end(e){
  if(touches.size){block=true;prior=gesture();return}
  let tap=!block&&e.type==='pointerup'&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<8
  drag=null
- if(!tap||grove.visible)return
+ if(!tap)return
  const x=e.clientX,y=e.clientY
- if(room.visible&&!placing){
- let ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(x/innerWidth*2-1,1-y/innerHeight*2),camera)
- const target=ray.intersectObjects(framePlanes)[0]
- if(target)return action('photo',framePlanes.indexOf(target.object))
- }
  tree.updateWorldMatrix(true,false)
  function nearest(anchors,valid){
  let best=Infinity,pick
@@ -634,9 +520,8 @@ function end(e){
 }
 canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=end
 
-grove.visible=false
 resize();camera.updateMatrixWorld()
-window.addEventListener('resize',()=>{resize();reset();layoutGrove()})
+window.addEventListener('resize',()=>{resize();reset()})
 function letters(s){
  used=s
  for(let c of cards.children)c.traverse(m=>{if(m.isMesh){m.geometry.dispose();m.material.dispose()}})
@@ -658,5 +543,5 @@ renderer.setAnimationLoop(t=>{
  weather.uniforms.seconds.value=t*.001
  renderer.render(scene,camera)
 })
-return {letters,interior,dress,villagePage,reset,zoom(f){auto=false;zoomTo(camera.zoom*f)},guide(on){placing=on;auto=false;pins()},face(i,orn=false){auto=false;reset();tree.rotation.y=-(orn?hooks:slots)[i].a}}
+return {letters,dress,reset,zoom(f){auto=false;zoomTo(camera.zoom*f)},guide(on){placing=on;auto=false;pins()},face(i,orn=false){auto=false;reset();tree.rotation.y=-(orn?hooks:slots)[i].a}}
 }

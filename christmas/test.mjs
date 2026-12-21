@@ -9,7 +9,7 @@ for(const open of [false,true]){
  let qq='12345678',owner=await run('create',{qq,name:'小泽'}),guest={code:owner.code},letter={slot:2,body:{from:'',message:'平安夜快乐',photo:'',voice:''}}
  assert.ok(owner.secret);assert.ok((await run('login',{qq})).error)
  assert.equal((await run('login',{qq,secret:owner.secret})).owner,true)
- assert.deepEqual(await run('list'),[])
+ for(const op of ['list','publish','room','wall','theme'])assert.ok((await run(op,owner)).error)
  assert.deepEqual(await run('send',{...guest,...letter}),{})
  assert.ok((await run('send',{...guest,...letter})).error)
  let v=await run('visit',guest);assert.deepEqual(v.slots,[2]);assert(!v.owner&&!v.secret&&!v.qq&&!JSON.stringify(v).includes('平安夜快乐'))
@@ -20,9 +20,6 @@ for(const open of [false,true]){
  const [{id}]=(await run('visit',guest)).ornaments
  const jpg='data:image/jpeg;base64,/9j/AAAA'
  for(const op of ['prune','wall','theme','room','move','unhang'])assert.ok((await run(op,{...guest,id,slot:2,style:1,theme:1,allow:false,photo:jpg})).error)
- assert.deepEqual(await run('wall',{...owner,slot:0,photo:jpg}),{})
- assert.deepEqual(await run('theme',{...owner,theme:2}),{})
- assert.deepEqual(await run('room',owner),{photos:[{slot:0,photo:jpg}],theme:2})
  assert.deepEqual(await run('prune',{...owner,style:1,allow:false}),{})
  assert.ok((await run('hang',{...guest,slot:3,kind:0})).error)
  assert.deepEqual(await run('move',{...owner,id,slot:9}),{})
@@ -30,9 +27,6 @@ for(const open of [false,true]){
  const clean=await run('visit',guest)
  assert(!JSON.stringify(clean).includes(jpg));assert.deepEqual(clean.slots,[2]);assert.deepEqual(clean.ornaments,[]);assert.equal(clean.style,1)
  if(open)assert.deepEqual(result,letter.body);else assert.match(result.error,/拆信/)
- await run('publish',{...owner,listed:true});let [t]=await run('list');assert(t.ticket&&!t.code)
- assert.equal((await run('visit',t)).name,'小泽')
- await run('publish',{...owner,listed:false});assert.ok((await run('visit',t)).error)
  await run('delete',owner);assert.ok((await run('visit',guest)).error)
  console.log('PASS',open?'after opening':'before opening')
  }finally{server.kill()}
