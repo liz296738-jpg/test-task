@@ -1,3 +1,4 @@
+import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 export function world(select){
@@ -11,7 +12,7 @@ const sun=new T.DirectionalLight(0xffe0bd,2.1);sun.position.set(-5,8,5)
 scene.add(sun,new T.HemisphereLight(0xffefff,0x9981cd,1.8))
 let seed=17
 function rand(){return (seed=seed*16807%2147483647)/2147483647}
-const tau=Math.PI*2,ball=new T.SphereGeometry(1,10,7),box=new T.BoxGeometry(),gold=0xffb931,cream=0xfff4db,red=0xd62644
+const tau=Math.PI*2,ball=new T.SphereGeometry(1,10,7),box=new T.BoxGeometry(),gold=0xffb931,cream=0xfff4db,red=0x990f1c
 function obj(g,geo,c,x,y,z,w,h=w,d=w,lit=false){
  const m=new T.Mesh(geo,lit?new T.MeshBasicMaterial({color:c}):new T.MeshStandardMaterial({color:c,roughness:.42}))
  m.position.set(x,y,z);m.scale.set(w,h,d);g.add(m);return m
@@ -28,14 +29,6 @@ function bake(g){
  }
  for(let {mat,parts} of Object.values(groups))g.add(new T.Mesh(mergeGeometries(parts),mat))
 }
-function star(g,x,y,z,size){
- const s=new T.Shape()
- for(let i=0;i<10;i++){
- let a=i*Math.PI/5,r=i%2?.51:1
- s[i?'lineTo':'moveTo'](Math.sin(a)*r,Math.cos(a)*r)}
- s.closePath()
- return obj(g,new T.ExtrudeGeometry(s,{depth:.22,bevelSize:.07,bevelThickness:.08,bevelSegments:3}),0xffce4f,x,y,z,size)
-}
 function ring(y,r,i){return [Math.sin(i)*r,y,Math.cos(i)*r]}
 const slots=[]
 function glow(g,x,y,z,d,c,o){
@@ -49,54 +42,198 @@ glow(tree,0,2.93,.23,1.65,0xffda64,.42)
 glow(out,2.14,2.32,-5.5,2.5,0xffde99,.38)
 for(let x of [-3.1,3.1])glow(room,x,-1.9,-.95,3.7,0xff7022,.59)
 for(let g of [out,room]){
- const m=obj(g,ball,g===room?0x68262a:0x96a4db,0,-2.485,0,2.67,.028,2.55)
+ const m=obj(g,new T.SphereGeometry(1,40,12),g===room?0x68262a:0x586f93,0,-2.5,0,2.19,.041,2.02)
 }
 
-obj(tree,box,0x784134,0,-2,0,.48,1,.5)
-for(let j=0;j<5;j++){
- const y=-1.68+j*.81,r=2.03-.31*j,n=16-2*j
- obj(tree,new T.ConeGeometry(r,1.65,40),0x086054,0,y+.76,0,1)
- for(let i=0;i<n;i++){
- let a=i*tau/n+j
- for(let k of [0,1]){
- let m=obj(tree,ball,k?0xdaf4ff:[0x08785e,0x119375,0x08695a][i%3],...ring(y+.34+k*.17,r*(k?.675:.67),a),r*.255,k?.16:.32,r*.425)
- m.rotation.order='YXZ';m.rotation.y=a;m.rotation.x=.53
+// Individual radial boughs carry overlapping sprays, snow and ornaments.
+document.body.style.background='radial-gradient(ellipse at 50% 66%,#8395b1 0%,#2c4a6b 38%,#0c2340 64%,#041025 92%)'
+const spruce=new T.Group();tree.add(spruce)
+const V=(...p)=>new T.Vector3(...p)
+const mat=(color,metalness=0,roughness=.64)=>new T.MeshStandardMaterial({color,metalness,roughness})
+const mesh=(g,m,parent=spruce)=>{let o=new T.Mesh(g,m);parent.add(o);return o}
+function texture(w,h,paint){
+ let c=document.createElement('canvas');c.width=w;c.height=h
+ paint(c.getContext('2d'),w,h)
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
+}
+const env=texture(512,256,(c,w,h)=>{
+ let sky=c.createLinearGradient(0,0,0,h)
+ ;['#adcfff','#576988','#081222','#0d1016','#dfecff'].forEach((v,i)=>sky.addColorStop(i/4,v))
+ c.fillStyle=sky;c.fillRect(0,0,w,h)
+ for(let x of [35,170,330,470]){
+ c.fillStyle='#ffdea2';c.fillRect(x,94,13,32);c.fillRect(x+16,94,10,32)
+ }
+ c.fillStyle='white';c.fillRect(60,30,95,18);c.fillRect(370,50,60,6)
+})
+env.mapping=T.EquirectangularReflectionMapping
+function shiny(c,metal=.53,rough=.15){
+ let m=mat(c,metal,rough);m.envMap=env;m.envMapIntensity=1.55;return m
+}
+const tips=texture(512,256,c=>{
+ function line(x,y,u,v,w,color){
+ c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=color;c.lineWidth=w;c.stroke()
+ }
+ function shoot(x,y,u,v,size){
+ let angle=Math.atan2(v-y,u-x)
+ line(x,y,u,v,4,'#635035')
+ for(let i=0;i<120;i++){
+ const f=rand(),a=angle+(i%2?1:-1)*(.35+rand()*.97)*(1-f*.42),d=(16+rand()*19)*size
+ let px=x+(u-x)*f,py=y+(v-y)*f
+ line(px,py,px+Math.cos(a)*d,py+Math.sin(a)*d,1.4+rand()*2,['#071d17','#183e2c','#31553b','#496845','#254932','#658251'][i%6])
  }}
- for(let i=0;i<100;i++){
- let a=i*tau/100,h=y+.05+.12*Math.cos(5*a+j)
- obj(tree,ball,i%4?gold:0xfff09b,...ring(h,r+.035,a),i%4?.019:.055,undefined,undefined,true)
+ for(let i=0;i<22;i++){
+ let f=i/22,x=415*f,y=128+(rand()-.5)*11
+ shoot(x,y,x+68+rand()*48,y+(i%2?1:-1)*(70+rand()*41)*(1-f*.77),1-f*.25)
  }
+ shoot(0,128,477,128,1.3)
+})
+const foliage=new T.MeshBasicMaterial({map:tips,side:T.DoubleSide,alphaTest:.33,vertexColors:true})
+const pos=[],uv=[],col=[],ind=[]
+function spray(A,B,width,side,light){
+ let first=pos.length/3
+ for(let i=0;i<=3;i++){
+ let f=i/3,p=A.clone().lerp(B,f);p.y+=Math.sin(f*Math.PI)*width*.2
+ for(let k of [-1,1]){
+ let v=p.clone().addScaledVector(side,width*k*.5)
+ pos.push(...v.toArray());uv.push(f,k>0?1:0)
+ let l=light*(.34+.66*f);col.push(l*.92,l,l*1.03)
+ }
+ let b=first+i*2;if(i)ind.push(b-2,b-1,b,b,b-1,b+1)
+ }}
+const batches=new Map(),dummy=new T.Object3D()
+function add(geo,m,p,x,y,z,a=0,b=0,c=0){
+ if(!batches.has(m))batches.set(m,{geo,items:[]})
+ dummy.position.copy(p);dummy.scale.set(x,y,z);dummy.rotation.set(b,a,c,'YXZ');dummy.updateMatrix()
+ batches.get(m).items.push(dummy.matrix.clone())
+}
+const snow=mat(0xc1d2e9),bark=mat(0x332218),bronze=shiny(0xdca345,.8,.32),wire=mat(0x34210f)
+const baubles=[shiny(0xba0813),shiny(0x083d95),shiny(0xd69b47,.6,.39),shiny(0x890516)]
+const orb=new T.SphereGeometry(1,28,18),flake=new T.SphereGeometry(1,8,5),cap=new T.CylinderGeometry(1,1,1,10)
+mesh(new T.CylinderGeometry(.021,.14,5.3,14),bark).position.y=.13
+const R=y=>Math.max(.08,2.21-(y+1.68)*.469)
+for(let j=0;j<15;j++){
+ const y=-1.61+j*.295,n=16-Math.floor(j*.68)
  for(let i=0;i<n;i++){
- let a=(i+.45)*tau/n+j
- obj(tree,ball,[red,gold,0xff6783,0x52d9fb,0xff5841][(i+j)%5],...ring(y+.3,r*.96,a),.147)
+ const a=(i+rand()*.43)*tau/n+j*2.4,r=R(y)*(.83+.29*rand()),h=y+(rand()-.5)*.21
+ const D=V(Math.sin(a),0,Math.cos(a)),S=V(Math.cos(a),0,-Math.sin(a))
+ const scale=Math.min(1,.28+r*.58),slope=(.22+rand()*.31)*scale
+ function point(t){return D.clone().multiplyScalar(t*r).setY(h+slope*(1-t)-.095*Math.sin(Math.PI*t))}
+ const tip=point(1),root=point(0)
+ add(cap,bark,point(.5),.023*scale,tip.distanceTo(root),.023*scale,a,Math.PI/2+Math.atan2(slope,r))
+ let count=Math.ceil(6+r*5)
+ for(let k=0;k<count;k++){
+ const f=k/count,t=point(f),side=k%2?1:-1
+ let end=point(f+(1-f)*(.46+rand()*.26)).addScaledVector(S,side*(.07+.32*(1-f)+rand()*.15)*scale)
+ end.y+=scale*(rand()*.28-.19)
+ let width=(.24+rand()*.26)*scale
+ const L=(.45+.65*f)*(.7+rand()*.59)
+ spray(t,end,width,S.clone().multiplyScalar(.6).setY(.85),L)
+ spray(t,end,width,S.clone().multiplyScalar(.92).setY(-.43),L*.83)
  }
- for(let i=0;i<2*n;i++)slots.push({a:i*tau/(2*n)+j,y:y+.18,r:r+.17})
+ spray(point(.43),tip,.4*scale,V(0,1,0),1.04)
+ if(rand()<.87){
+ let start=.26+rand()*.35,len=.2+rand()*.26
+ for(let q=0;q<7;q++){
+ let t=start+len*q/7,p=point(t);p.y+=scale*(.158+rand()*.05)
+ p.addScaledVector(S,(rand()-.5)*.112*scale)
+ let size=scale*(.56+.49*Math.sin(Math.PI*q/7))
+ add(flake,snow,p,(.116+rand()*.13)*size,(.059+rand()*.074)*size,.135*size,a,.1+rand()*.18,(rand()-.5)*.29)
+ }}
+ }}
+let fg=new T.BufferGeometry()
+for(let [name,values,n] of [['position',pos,3],['color',col,3],['uv',uv,2]])fg.setAttribute(name,new T.Float32BufferAttribute(values,n))
+fg.setIndex(ind);mesh(fg,foliage)
+for(let j=0;j<5;j++){
+ let n=16-2*j,y=-1.68+j*.81
+ for(let i=0;i<2*n;i++)slots.push({a:i*tau/(2*n)+j,y:y+.18,r:R(y+.18)+.245})
 }
-star(tree,0,2.93,0,.49)
+for(let j=0;j<7;j++){
+ const n=11-j
+ for(let i=0;i<n;i++){
+ let y=-1.49+j*.55+rand()*.27,a=(i+rand()*.49)*tau/n+j*2.3,r=R(y)+.035,p=V(...ring(y,r,a)),s=(.093+rand()*.082)*(1-j*.043)
+ add(orb,baubles[(i+j)%4],p,s,s,s)
+ add(cap,bronze,p.clone().setY(y+s),s*.23,.044,s*.23)
+ add(cap,wire,p.clone().setY(y+s+.067),.004,.127,.004)
+ }}
+const bulbs=[],bulb=new T.MeshBasicMaterial({color:0xfff5c8})
+let cable=[]
+for(let i=0;i<=420;i++){
+ let a=i*.111,y=-1.65+i*.0102+.103*Math.sin(a*3.1)+.036*Math.cos(a*5),r=R(y)+.13+.038*Math.cos(a*2.3)
+ let p=V(...ring(y,r,a));cable.push(p)
+ if(i%2===0&&(r>.82||i%4===0)){
+ bulbs.push(...p.toArray());let s=.018+rand()*.013;add(ball,bulb,p,s,s*1.1,s)
+ }}
+mesh(new T.TubeGeometry(new T.CatmullRomCurve3(cable),440,.006,4),wire)
+const halo=texture(64,64,c=>{
+ let g=c.createRadialGradient(32,32,0,32,32,32)
+ g.addColorStop(0,'#ffefae');g.addColorStop(.15,'rgba(255,172,57,.62)');g.addColorStop(.48,'rgba(255,137,26,.16)');g.addColorStop(1,'rgba(255,125,14,0)')
+ c.fillStyle=g;c.fillRect(0,0,64,64)
+})
+const lights=new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(bulbs,3)),new T.PointsMaterial({map:halo,opacity:.76,size:19,sizeAttenuation:false,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
+spruce.add(lights)
+lights.renderOrder=2
+const vertices=[]
+for(let i=0;i<10;i++){
+ function edge(n){let r=n%2?.185:.434;return [Math.sin(n*Math.PI/5)*r,Math.cos(n*Math.PI/5)*r,0]}
+ vertices.push(0,0,.144,...edge(i+1),...edge(i),0,0,-.144,...edge(i),...edge(i+1))
+}
+let sg=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(vertices,3));sg.computeVertexNormals()
+const crown=mesh(sg,shiny(0xffc458,.73,.26));crown.position.y=2.89
+ 
+for(let [m,{geo,items}] of batches){
+ let batch=new T.InstancedMesh(geo,m,items.length);items.forEach((v,i)=>batch.setMatrixAt(i,v));spruce.add(batch)
+}
 function gift(x,z,c,s){
- let y=-2.49+s/2
- obj(tree,box,c,x,y,z,s);obj(tree,box,cream,x,y,z,s*.18,s*1.02,s*1.02)
- obj(tree,box,gold,x,y,z,s*1.02,s*1.01,s*.16)
- for(let k of [-1,1])obj(tree,new T.TorusGeometry(.18,.045,6,15),gold,x+k*s*.15,y+s*.61,z,s,s*.65,s).rotation.z=k*.45
+ let g=new T.Group();spruce.add(g);g.position.set(x,-2.49,z);g.rotation.y=rand()*.8-.4
+ let w=s*(.94+.32*rand()),h=s*(.67+.41*rand()),d=s*.95,paper=mat(c),silk=shiny(0xffcf78,.43,.43)
+ mesh(new RoundedBoxGeometry(w,h,d,2,.027),paper,g).position.y=h/2
+ mesh(new RoundedBoxGeometry(w+.032,h*.18,d+.032,2,.015),paper,g).position.y=h*.91
+ mesh(new RoundedBoxGeometry(w*.145,h+.012,d+.041,2,.014),silk,g).position.y=h/2
+ mesh(new RoundedBoxGeometry(w+.041,h+.021,d*.125,2,.014),silk,g).position.y=h/2
+ for(let k of [-1,1]){
+ let o=mesh(new T.TorusGeometry(.128*s,.021*s,6,20),silk,g)
+ o.position.set(k*.12*s,h+.078*s,0);o.scale.set(1,.54,1.52);o.rotation.z=k*.38
+ }
 }
-for(let i=0;i<11;i++)gift(...[Math.sin(i*2.4)*1.93,Math.cos(i*2.4)*1.8],[red,0x10a999,0xf8a941,0x8151b4][i%4],.4+rand()*.44)
+for(let i=0;i<10;i++)gift(Math.sin(i*2.4)*1.73,Math.cos(i*2.4)*1.68,[red,0x064534,0x9e621e,0x621115][i%4],.39+rand()*.37)
 bake(tree)
-obj(out,box,0xc1dbff,0,-2.62,8,80,.2,60)
-for(let i=0;i<34;i++){
- let x=rand()*34-17,z=-4-rand()*10
- obj(out,ball,0xc6d9ff,x,-2.6,z,4,rand()*1.1,2)
- for(let j=0;j<3;j++)obj(out,new T.ConeGeometry(1-j*.2,2,8),0x526f99,x,-1+j*.75,z,1)
+obj(out,box,0x92abcb,0,-2.62,8,80,.2,60)
+const forest=texture(384,640,c=>{
+ function line(x,y,u,v,w,color){
+ c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=color;c.lineWidth=w;c.stroke()
+ }
+ line(192,630,192,20,6,'#11293f')
+ for(let j=0;j<100;j++){
+ const y=598-j*5.76,w=(y*.28+3)*(.47+.61*rand())
+ for(let k of [-1,1]){
+ let h=w*(.03+rand()*.38),s=rand()<.52
+ line(192,y,192+w*k,y+h,5,'#142a3a')
+ for(let n=0;n<28;n++){
+ let x=192+k*w*n/28,v=y+h*n/28,b=rand()*22+7
+ line(x,v,x+k*b*.56,v+b,5,'#132a3c')
+ if(s)line(x,v-3,x+k*b*.52,v-6+rand()*5,rand()*7+1,'#718ba5')
+ }
+ }}
+})
+const firMat=new T.MeshBasicMaterial({map:forest,alphaTest:.3})
+const woods=new T.Group();out.add(woods)
+const firs=new T.InstancedMesh(new T.PlaneGeometry(1,1),firMat,52)
+for(let i=0;i<52;i++){
+ let h=1.94+rand()*3.02,x=rand()*26-13
+ dummy.position.set(x,-2.5+h/2,-6-rand()*7);dummy.rotation.set(0,0,0);dummy.scale.set(h*.57,h,1);dummy.updateMatrix();firs.setMatrixAt(i,dummy.matrix)
 }
+woods.add(firs)
 for(let x of [-10,-6,-2.95,2.95,6,10]){
  let z=-3-Math.abs(x)*.5
- obj(out,box,0x994953,x,-1.55,z,2,2,1.8)
+ obj(out,box,0x502b22,x,-1.55,z,2,2,1.8)
  for(let k of [-1,1]){
- obj(out,box,0xe4f4ff,x+k*.6,-.12,z,1.83,.26,2.4).rotation.z=-k*.65
- obj(out,box,0xffbd58,x+k*.45,-1.35,z+1,.45,.62,.05,true)
+ obj(out,box,0xbcd0eb,x+k*.6,-.12,z,1.83,.26,2.4).rotation.z=-k*.65
+ glow(out,x+k*.45,-1.35,z+1.15,1.8,0xff9922,.45);for(let u of [-1,1])for(let v of [-1,1])obj(out,box,0xffbc64,x+k*.45+u*.115,-1.35+v*.16,z+1,.19,.282,.05,true)
  }
+ for(let b=-2.4;b<-.57;b+=.15)obj(out,box,0x321d16,x,b,z+.92,2,.022,.035)
  obj(out,box,0x763951,x+.59,-.1,z,.29,1.5,.4)
 }
-obj(out,ball,0xffedbd,2.14,2.32,-6,.42,.42,.42,true)
+obj(out,ball,0xfff1d5,2.14,2.32,-6,.345,.345,.345,true)
 for(let i=0;i<180;i++)obj(out,ball,cream,rand()*26-13,rand()*8-1,-9,.009+rand()*.014,undefined,undefined,true)
 bake(out)
 obj(room,box,0x7c3238,0,2,-4,50,14,.1)
@@ -156,7 +293,7 @@ function letters(s){
 let last=0
 renderer.setAnimationLoop(t=>{
  if(t-last<33)return
- last=t;if(auto)tree.rotation.y+=.0022
+ if(auto)tree.rotation.y+=Math.min(80,t-last)*.000055;last=t;crown.rotation.y=-tree.rotation.y;lights.material.size=innerHeight*renderer.getPixelRatio()*.022
  for(let i=1;i<points.length;i+=3)if((points[i]-=.009+i%11*.001)<-4)points[i]=7
  geo.attributes.position.needsUpdate=true
  renderer.render(scene,camera)
