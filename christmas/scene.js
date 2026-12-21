@@ -2,7 +2,7 @@ import {village} from './village'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-export function world(select){
+export function world(select,action){
 const scene=new T.Scene(),camera=new T.OrthographicCamera(),renderer=new T.WebGLRenderer({alpha:true,antialias:true})
 const canvas=renderer.domElement
 document.body.prepend(canvas)
@@ -425,23 +425,218 @@ function resize(){
  weather.uniforms.span.value=Math.max(16,w+1.2)
  weather.uniforms.unit.value=renderer.getPixelRatio()*Math.min(1.2,Math.max(.83,innerHeight/820))
 }
-resize();window.addEventListener('resize',resize)
-canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,tree.rotation.y];auto=false;canvas.setPointerCapture(e.pointerId)}
-canvas.onpointermove=e=>{if(drag)tree.rotation.y=drag[2]+(e.clientX-drag[0])*.012}
-canvas.onpointercancel=()=>drag=null
-canvas.onpointerup=e=>{
- if(!drag)return
- const moved=Math.hypot(e.clientX-drag[0],e.clientY-drag[1]);drag=null;if(moved>8)return
- let best=1e5,pick
- slots.forEach(({a,y,r},i)=>{
- let b=a+tree.rotation.y;if(Math.cos(b)<.06)return
- let v=new T.Vector3(...ring(y,r,b)).project(camera)
- let d=Math.hypot((v.x+1)*innerWidth/2-e.clientX,(1-v.y)*innerHeight/2-e.clientY)
- if(used.includes(i)&&d<23)d*=.18
+const hooks=[],decor=new T.Group(),guide=new T.Group()
+tree.add(decor,guide)
+for(let j=0;j<5;j++){
+ const count=12-2*j,y=-1.12+.796*j
+ for(let i=0;i<count;i++)hooks.push({a:tau*i/count+j*.85,r:R(y)+.26,y})
+}
+const palette=[0xff3357,0x58cbff,0xffc749,0x33e0ba,0xff82aa,0xfefaff]
+const pinGeo=new T.RingGeometry(.105,.136,24),pinMat=new T.MeshBasicMaterial({color:0xffedb9,side:T.DoubleSide})
+const heart=new T.Shape();heart.moveTo(0,-.18);heart.bezierCurveTo(-.36,.08,-.12,.25,0,.11);heart.bezierCurveTo(.12,.25,.36,.08,0,-.18)
+const heartGeo=new T.ExtrudeGeometry(heart,{depth:.05,bevelSize:.018,bevelThickness:.02,bevelSegments:2})
+const bell=new T.LatheGeometry([[0,.16],[.07,.14],[.115,.09],[.13,-.065],[.18,-.12],[.18,-.145],[0,-.145]].map(v=>new T.Vector2(...v)),20)
+const ringGeo=new T.TorusGeometry(.139,.043,8,20)
+const charmMats=palette.map(c=>shiny(c,.44,.25))
+const kindGeo=[heartGeo,orb,bell,ringGeo,sg,ball]
+function charm(g,kind){
+ const item=mesh(kindGeo[kind],charmMats[kind],g)
+ item.scale.setScalar([1,.162,1,1,.52,.079][kind])
+ const line=mesh(box,bronze,g);line.position.y=.205;line.scale.set(.015,.19,.015)
+ if(kind===2){let clapper=mesh(ball,bronze,g);clapper.position.y=-.154;clapper.scale.setScalar(.055)}
+ if(kind===3){let berry=mesh(ball,charmMats[0],g);berry.position.y=.13;berry.scale.setScalar(.054)}
+ if(kind===5)for(let j=0;j<3;j++){let arm=mesh(box,charmMats[5],g);arm.scale.set(.045,.391,.046);arm.rotation.z=j*Math.PI/3}
+}
+let ornaments=[],placing=false
+function pins(){
+ guide.clear();guide.visible=placing
+ if(!placing)return
+ hooks.forEach(({a,r,y},i)=>{
+ if(ornaments.some(o=>o.slot===i))return
+ let o=mesh(pinGeo,pinMat,guide);o.position.set(...ring(y,r,a));o.rotation.y=a
+ })
+}
+function disposeMerged(g){
+ for(const m of g.children)m.geometry?.dispose()
+ g.clear()
+}
+const widths=[1,.84,1.09]
+function dress(items=[],style=0){
+ tree.scale.set(widths[style],1,widths[style])
+ ornaments=items;disposeMerged(decor)
+ for(const item of items){
+ let {a,r,y}=hooks[item.slot],g=new T.Group()
+ g.position.set(...ring(y,r,a));g.rotation.y=a;decor.add(g);charm(g,item.kind)
+ }
+ flatten(decor);pins()
+}
+const framePlanes=[]
+let wallMaterial
+for(const m of room.children)if(m.material?.color.getHex()===0x7c3238)wallMaterial=m.material
+const festoon=new T.Group();room.add(festoon)
+for(let n=0;n<61;n++){
+ const x=(n-30)*.17,y=2.74+.29*Math.cos(x*1.83)
+ obj(festoon,ball,0x0b4736,x,y,-3.07,.139,.105,.095)
+ if(n%2===0)obj(festoon,ball,n%4===0?0xffdd89:0xf77451,x,y-.08,-2.97,.041,undefined,undefined,true)
+}
+bake(festoon)
+for(let i=0;i<2;i++){
+ let g=new T.Group();room.add(g)
+ g.position.set(i?2.22:-2.22,1.01,-3.03)
+ obj(g,box,0xa96e33,0,0,0,1.36,1.7,.09)
+ obj(g,box,0xffe4c4,0,0,.06,1.26,1.59,.05)
+ let surface=mesh(new T.PlaneGeometry(1.1,1.42),new T.MeshBasicMaterial({color:0xffffff}),g)
+ surface.position.z=.1;framePlanes.push(surface)
+}
+const blank=texture(256,330,c=>{
+ c.fillStyle='#193756';c.fillRect(0,0,256,330)
+ c.fillStyle='#ffdc94';c.beginPath();c.arc(184,64,27,0,tau);c.fill()
+ for(let i=0;i<3;i++){c.fillStyle=['#5c7890','#365476','#d6e9fb'][i];c.beginPath();c.moveTo(0,330);for(let x=0;x<=256;x++)c.lineTo(x,190+i*43-36*Math.cos(x*.022+i*1.98));c.lineTo(256,330);c.fill()}
+ c.fillStyle='white';c.textAlign='center';c.font='40px serif';c.fillText('+',128,155)
+})
+let roomEpoch=0
+function interior(data){
+ room.visible=!!data;out.visible=!data
+ const epoch=++roomEpoch
+ if(wallMaterial)wallMaterial.color.setHex([0x7c3238,0x204f4a,0x373366][data?.theme||0])
+ framePlanes.forEach((pl,i)=>{
+ let m=pl.material
+ if(m.map&&m.map!==blank)m.map.dispose()
+ m.map=blank;m.needsUpdate=true
+ let url=data?.photos.find(x=>x.slot===i)?.photo
+ if(!url)return
+ new T.TextureLoader().load(url,t=>{
+ if(epoch!==roomEpoch){t.dispose();return}
+ t.colorSpace=T.SRGBColorSpace
+ const ratio=t.image.width/t.image.height/(1.1/1.42)
+ t.repeat.set(Math.min(1,1/ratio),Math.min(1,ratio));t.offset.set((1-t.repeat.x)/2,(1-t.repeat.y)/2)
+ m.map=t;m.needsUpdate=true
+ })
+ })
+}
+const grove=new T.Group();scene.add(grove)
+let town=[],markers=[]
+const previewMat=new T.MeshBasicMaterial({map:sprays,alphaTest:.29,side:T.DoubleSide,color:0x8beacb})
+const trunkMat=mat(0x563521)
+const island=new T.SphereGeometry(1,30,10),rimMat=shiny(0xeaca91,.64,.37)
+const veil=mesh(new T.PlaneGeometry(72,60),new T.MeshBasicMaterial({color:0x04132e,transparent:true,opacity:.54,depthWrite:false}),out)
+veil.visible=false;veil.position.z=8.7;veil.renderOrder=5
+function villagePage(list){
+ grove.traverse(o=>{if(o.userData.temp)o.geometry.dispose()})
+ grove.clear();town=list||[];tree.visible=!list;grove.visible=!!list;veil.visible=!!list;markers=[]
+ if(!list)return
+ list.forEach((entry,i)=>{
+ const g=new T.Group();grove.add(g)
+ const seed=[...entry.ticket].reduce((s,c)=>s+c.charCodeAt(0),0)
+ let base=mesh(island,snow,g);base.scale.set(.435,.076,.415)
+ const rim=mesh(island,rimMat,g);rim.position.y=-.048;rim.scale.set(.425,.06,.39)
+ let pine=mesh(forms[seed%4],previewMat,g)
+ pine.rotation.y=seed;pine.scale.set(1.45*widths[entry.style||0],1,1.45)
+ let stem=mesh(cap,trunkMat,g);stem.position.y=.5;stem.scale.set(.016,1,.016)
+ let top=mesh(sg,bronze,g);top.position.y=1.042;top.scale.setScalar(.185)
+ const group=new T.Group();g.add(group)
+ for(let j=0;j<20;j++){
+ let h=.16+j*.039,r=.31*(1-h),a=j*2.34+seed
+ let o=mesh(flake,charmMats[entry.kinds?.[j]??((j+seed)%3)],group)
+ o.position.set(Math.sin(a)*r,h,.32*(1-h));o.scale.setScalar(j<(entry.kinds?.length||0)?.041:.023)
+ }
+ flatten(group);for(let o of group.children)o.userData.temp=true
+ markers.push(g)
+ })
+ layoutGrove()
+}
+function layoutGrove(){
+ let w=camera.right-camera.left,h=camera.top-camera.bottom
+ const wide=innerWidth/innerHeight>.82,cols=Math.min(wide?3:2,town.length),rows=Math.ceil(town.length/cols)
+ markers.forEach((g,i)=>{
+ let row=Math.floor(i/cols),num=Math.min(cols,town.length-row*cols)
+ const x=.5+(i%cols-(num-1)/2)*(wide?.25:.435),y=rows===1?.61:.21+.56*(row+1)/rows
+ let s=Math.min(h*.371/rows,w*.35,3.95)
+ g.scale.setScalar(s)
+ g.position.copy(V(2*x-1,1-2*y,0).unproject(camera));g.position.addScaledVector(camera.getWorldDirection(V()),-26+row*.27)
+ const label=document.getElementById('pine'+i)
+ if(label){label.style.left=x*100+'%';label.style.top=(y*innerHeight+25)+'px';label.style.height=Math.min(s/h*innerHeight*1.1+26,innerHeight*.55/rows)+'px'}
+ })
+}
+let focusX=0,focusY=0
+function zoomTo(next,x=innerWidth/2,y=innerHeight/2,moveX=0,moveY=0){
+ const z=T.MathUtils.clamp(next,1,3.6),prev=camera.zoom
+ const w=camera.right-camera.left,h=camera.top-camera.bottom
+ focusX=T.MathUtils.clamp(focusX+(x/innerWidth-.5)*w*(1/prev-1/z)-moveX*w/innerWidth/z,-2.2*(1-1/z),2.2*(1-1/z))
+ focusY=T.MathUtils.clamp(focusY+(.5-y/innerHeight)*h*(1/prev-1/z)+moveY*h/innerHeight/z,-2.5*(1-1/z),3.5*(1-1/z))
+ camera.zoom=z;camera.position.set(focusX,2.5+focusY,16);camera.updateProjectionMatrix();camera.updateMatrixWorld()
+ document.getElementById('reset').textContent=Math.round(z*100)+'%'
+ document.body.classList.toggle('closeup',z>1.12)
+}
+function reset(){zoomTo(1)}
+const touches=new Map()
+let prior=null,block=false
+function gesture(){
+ const [a,b]=[...touches.values()]
+ if(!b)return {...a,dist:0}
+ return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,dist:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
+}
+canvas.addEventListener('wheel',e=>{
+ if(grove.visible)return
+ e.preventDefault();auto=false
+ zoomTo(camera.zoom*Math.exp(-e.deltaY*(e.deltaMode?.04:.0017)),e.clientX,e.clientY)
+},{passive:false})
+canvas.onpointerdown=e=>{
+ if(grove.visible)return
+ auto=false;canvas.setPointerCapture(e.pointerId)
+ touches.set(e.pointerId,{x:e.clientX,y:e.clientY})
+ if(touches.size===1){block=false;drag=[e.clientX,e.clientY]}
+ else block=true
+ prior=gesture()
+}
+canvas.onpointermove=e=>{
+ if(!touches.has(e.pointerId))return
+ touches.set(e.pointerId,{x:e.clientX,y:e.clientY})
+ const cur=gesture(),dx=cur.x-prior.x,dy=cur.y-prior.y
+ if(cur.dist)zoomTo(camera.zoom*cur.dist/prior.dist,prior.x,prior.y,dx,dy)
+ else{
+ if(Math.hypot(cur.x-drag[0],cur.y-drag[1])>7)block=true
+ if(e.shiftKey)zoomTo(camera.zoom,cur.x,cur.y,dx,dy)
+ else{tree.rotation.y+=dx*.012/camera.zoom;if(camera.zoom>1)zoomTo(camera.zoom,cur.x,cur.y,0,dy)}
+ }
+ prior=cur
+}
+function end(e){
+ if(!touches.delete(e.pointerId))return
+ if(touches.size){block=true;prior=gesture();return}
+ let tap=!block&&e.type==='pointerup'&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<8
+ drag=null
+ if(!tap||grove.visible)return
+ const x=e.clientX,y=e.clientY
+ if(room.visible&&!placing){
+ let ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(x/innerWidth*2-1,1-y/innerHeight*2),camera)
+ const target=ray.intersectObjects(framePlanes)[0]
+ if(target)return action('photo',framePlanes.indexOf(target.object))
+ }
+ tree.updateWorldMatrix(true,false)
+ function nearest(anchors,valid){
+ let best=Infinity,pick
+ anchors.forEach(({a,y:height,r},i)=>{
+ if(Math.cos(a+tree.rotation.y)<.035||!valid(i))return
+ const p=V(...ring(height,r,a)).applyMatrix4(tree.matrixWorld).project(camera)
+ const d=Math.hypot((p.x+1)*innerWidth/2-x,(1-p.y)*innerHeight/2-y)
  if(d<best){pick=i;best=d}
  })
- if(best<Math.max(48,innerHeight*.09))select(pick)
+ return {pick,best}
+ }
+ let hook=nearest(hooks,i=>placing?!ornaments.some(o=>o.slot===i):ornaments.some(o=>o.slot===i))
+ if(placing){if(hook.best<Math.max(38,innerHeight*.07))action('place',hook.pick);return}
+ let mail=nearest(slots,i=>used.includes(i))
+ if(hook.best<Math.max(18,camera.zoom*14)&&hook.best<mail.best)return action('inspect',hook.pick)
+ if(mail.best<Math.max(20,camera.zoom*14))return select(mail.pick)
+ let branch=nearest(slots,()=>true)
+ if(branch.best<Math.max(45,innerHeight*.09*camera.zoom))select(branch.pick)
 }
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=end
+
+grove.visible=false
+resize();camera.updateMatrixWorld()
+window.addEventListener('resize',()=>{resize();reset();layoutGrove()})
 function letters(s){
  used=s
  for(let c of cards.children)c.traverse(m=>{if(m.isMesh){m.geometry.dispose();m.material.dispose()}})
@@ -458,10 +653,10 @@ function letters(s){
 }
 let last=0
 renderer.setAnimationLoop(t=>{
- if(t-last<33)return
+ if(t-last<33||document.hidden||document.getElementById('modal').open)return
  if(auto)tree.rotation.y+=Math.min(80,t-last)*.000055;last=t;crown.rotation.y=-tree.rotation.y;lights.material.size=innerHeight*renderer.getPixelRatio()*.022
  weather.uniforms.seconds.value=t*.001
  renderer.render(scene,camera)
 })
-return {letters,toggle(){out.visible=!out.visible;room.visible=!out.visible;return room.visible},face(i){auto=false;tree.rotation.y=-slots[i].a}}
+return {letters,interior,dress,villagePage,reset,zoom(f){auto=false;zoomTo(camera.zoom*f)},guide(on){placing=on;auto=false;pins()},face(i,orn=false){auto=false;reset();tree.rotation.y=-(orn?hooks:slots)[i].a}}
 }
