@@ -39,7 +39,7 @@ function glow(g,x,y,z,d,c,o){
  const m=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(el),color:c,opacity:o,transparent:true,depthWrite:false}))
  m.position.set(x,y,z);m.scale.set(d,d,1);g.add(m)
 }
-glow(tree,0,2.93,.23,1.44,0xffda64,.42)
+glow(tree,0,2.89,0,1.44,0xffda64,.42)
 glow(out,2.18,2.24,-5.5,2.5,0xffde99,.38)
 // Individual radial boughs carry overlapping sprays, snow and ornaments.
 document.body.style.background='radial-gradient(ellipse at 50% 66%,#8395b1 0%,#2c4a6b 38%,#0c2340 64%,#041025 92%)'
@@ -539,7 +539,9 @@ function letters(s){
 let last=0
 renderer.setAnimationLoop(t=>{
  if(t-last<33||document.hidden||document.getElementById('modal').open)return
- if(auto)tree.rotation.y+=Math.min(80,t-last)*.000055;last=t;crown.rotation.y=-tree.rotation.y;lights.material.size=innerHeight*renderer.getPixelRatio()*.022
+ if(auto)tree.rotation.y+=Math.min(80,t-last)*.000055
+ last=t
+ lights.material.size=innerHeight*renderer.getPixelRatio()*.022
  weather.uniforms.seconds.value=t*.001
  renderer.render(scene,camera)
 })
